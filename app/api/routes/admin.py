@@ -12,6 +12,7 @@ from app.api.deps import Ctx, require
 from app.auth.errors import Actor
 from app.services.auth import keys, users
 from app.services.auth import settings as tech
+from app.services.maintenance import retention
 
 router = APIRouter(prefix="/api")
 
@@ -37,6 +38,10 @@ class InputRoots(BaseModel):
 
 class Toggle(BaseModel):
     enabled: bool
+
+
+class Retention(BaseModel):
+    retention_days: int
 
 
 class StepUp(BaseModel):
@@ -124,7 +129,8 @@ def get_settings(
     ctx: Ctx,
     actor: Annotated[Actor, Depends(require("settings.technical"))],
 ) -> dict[str, Any]:
-    return tech.view(ctx, actor, request.app.state.settings.input_roots)
+    return {**tech.view(ctx, actor, request.app.state.settings.input_roots),
+            "retention_days": retention.retention_days(ctx)}  # fmt: skip
 
 
 @router.put("/settings/input-roots")
@@ -143,6 +149,15 @@ def put_sod(
     actor: Annotated[Actor, Depends(require("settings.technical"))],
 ) -> dict[str, Any]:
     return {"sod_enabled": tech.set_sod(ctx, actor, body.enabled)}
+
+
+@router.put("/settings/retention")
+def put_retention(
+    body: Retention,
+    ctx: Ctx,
+    actor: Annotated[Actor, Depends(require("settings.technical"))],
+) -> dict[str, Any]:
+    return {"retention_days": retention.set_retention_days(ctx, actor, body.retention_days)}
 
 
 @router.get("/key/fingerprint")

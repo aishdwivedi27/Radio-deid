@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.store.models.records import Exclusion, Image, Record, RecordVersion
+from app.store.models.records import Exclusion, Image, Record, RecordVersion, ReviewView
 
 FINALISED = "finalised"
 PENDING = "pending"
@@ -125,3 +125,32 @@ def usage(s: Session) -> tuple[int, int]:
 def exclusion_exists(s: Session, job_id: str, study_key: str) -> bool:
     q = select(Exclusion.id).where(Exclusion.job_id == job_id, Exclusion.study_key == study_key)
     return s.scalars(q).first() is not None
+
+
+def add_view(s: Session, record_id: str, version: int, image_id: str, user_id: str, now: str) -> None:
+    """Remember that ``user_id`` opened ``image_id`` of this pending version at full size (once)."""
+    q = select(ReviewView.id).where(
+        ReviewView.record_id == record_id,
+        ReviewView.version == version,
+        ReviewView.image_id == image_id,
+        ReviewView.user_id == user_id,
+    )
+    if s.scalars(q).first() is None:
+        s.add(
+            ReviewView(
+                record_id=record_id, version=version, image_id=image_id, user_id=user_id, viewed_at=now
+            )
+        )
+
+
+def viewed(s: Session, record_id: str, version: int, user_id: str) -> set[str]:
+    q = select(ReviewView.image_id).where(
+        ReviewView.record_id == record_id, ReviewView.version == version, ReviewView.user_id == user_id
+    )
+    return set(s.scalars(q))
+
+
+def in_state(s: Session, state: str) -> Sequence[RecordVersion]:
+    """Every version in ``state`` (the retention purge compares the decision times itself)."""
+    q = select(RecordVersion).where(RecordVersion.state == state)
+    return s.scalars(q.order_by(RecordVersion.record_id, RecordVersion.version)).all()

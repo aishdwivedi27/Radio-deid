@@ -14,8 +14,8 @@ from app.services.context import ServiceContext, now_iso
 from app.store.repos import jobs as jobs_repo
 
 TYPES = frozenset(
-    {"indexed", "record_start", "record_ready", "record_excluded", "record_failed", "progress", "finished",
-     "cancelled", "error"}
+    {"indexed", "record_start", "record_ready", "record_excluded", "record_skipped", "record_failed",
+     "progress", "finished", "cancelled", "error"}
 )  # fmt: skip
 END = frozenset({"finished", "cancelled", "error"})
 

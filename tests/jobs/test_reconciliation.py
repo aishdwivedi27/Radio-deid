@@ -198,9 +198,12 @@ def test_t35_batches_job_part(site: Site) -> None:
         x_rid = s.query(JobStudy).filter_by(job_id=job1, n_files=2).one().record_id
     approve_finalise(site.ctx, x_rid, 1)
     lines = (site.ctx.paths.output_root / "records.jsonl").read_bytes()
-    rerun = _start(site, b1)  # batch 1 again: nothing new
+    rerun = _start(site, b1)  # batch 1 again: nothing new; Y still waits for review → skipped (D3, D-041)
     body = site.clients["operator"].get(f"/api/jobs/{rerun}").json()
-    assert body["counts"]["finalised"] == 1 and body["counts"]["awaiting_review"] == 1 and body["balanced"]
+    assert body["counts"]["finalised"] == 1 and body["counts"]["awaiting_review"] == 0 and body["balanced"]
+    assert body["counts"]["excluded"] == 1 and body["by_reason"] == {"ALREADY_PENDING_REVIEW": 1}
+    [link] = body["pending_review"]
+    assert link["link"] == f"/api/pending/{link['record_id']}" and link["record_id"] != x_rid
     assert (site.ctx.paths.output_root / "records.jsonl").read_bytes() == lines
     assert len(site.clients["reviewer"].get("/api/pending").json()) == len(pending) - 1
     write_study(b2 / "X", n=3, patient_id="DEMO-B-1", accession="ACC-B1", study_uid=uid, prefix="IM")

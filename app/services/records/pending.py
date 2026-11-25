@@ -19,13 +19,16 @@ from app.auth.errors import Actor, not_found
 from app.deid.record.columns import IMAGE_COLUMNS, RECORD_COLUMNS
 from app.deid.record.flatten import image_csv, record_csv
 from app.deid.record.preview import render_png
+from app.deid.review import category, checks
 from app.services.auth import access
-from app.services.context import ServiceContext
+from app.services.context import ServiceContext, now_iso
+from app.services.review.mode import review_mode
 from app.store.models.records import Record, RecordVersion
 from app.store.output.csv_writer import encode_row
 from app.store.repos import records as recs
 
 PENDING_STATES = ("awaiting_review", "auto_qa_failed")
+FULL_SIZE = 1 << 16  # larger than any image side: thumbnail() never shrinks it
 FILLED_AT_APPROVAL = (
     "reviewer_id",
     "decision",
@@ -115,7 +118,8 @@ def get_pending(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str, 
         row = json.loads(ver.row_json)
         image_rows = [json.loads(i.row_json) for i in recs.images(s, record_id, recs.PENDING)]
         flags, findings = json.loads(ver.review_flags_json or "[]"), json.loads(ver.findings_json or "[]")
-        version, state, job_id = ver.version, ver.state, ver.job_id
+        version, state, job_id, hold = ver.version, ver.state, ver.job_id, ver.hold_reason
+        mode = review_mode(s)
     report = row.get("report") or {}
     folder = ctx.paths.pending_root / record_id
     report_file = folder / f"{record_id}_report.txt"
@@ -134,9 +138,11 @@ def get_pending(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str, 
             "new": i in by_id,
             "modality": by_id.get(i, {}).get("modality"),
             "ocr_regions": by_id.get(i, {}).get("ocr_regions"),
+            "full_url": f"{base}/image/{i}.png?full=1",
         }  # fmt: skip
         for i in row.get("image_ids") or []
     ]
+    no_report = checks.no_report(row)
     return {
         "record_id": record_id,
         "version": version,
@@ -145,6 +151,12 @@ def get_pending(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str, 
         "review_flags": flags,
         "findings": findings,
         "banners": banners,
+        "no_report": no_report,  # TR-REV-06
+        "banner_text": checks.NO_REPORT_BANNER if no_report else None,
+        "hold_reason": hold,
+        "review_mode": mode,
+        **checks.requirements(row, flags).as_dict(),
+        "finding_category_prefill": None if no_report else category.suggest(text),
         "preview_url": f"{base}/preview.png",
         "images": images,
         "report": {
@@ -168,16 +180,23 @@ def preview_png(ctx: ServiceContext, actor: Actor, record_id: str) -> bytes:
     return path.read_bytes()
 
 
-def image_png(ctx: ServiceContext, actor: Actor, record_id: str, image_id: str) -> bytes:
+def image_png(ctx: ServiceContext, actor: Actor, record_id: str, image_id: str, full: bool = False) -> bytes:
+    """One pending image as PNG (2048 px longest side, or ``full`` = native size). A full-size view is
+    recorded per reviewer: the A7-I pixel check needs every masked image opened at full size (TR-REV-05)."""
     access.check(ctx, actor, "pending.view", "pending.image")
     if not IMAGE_ID.match(image_id or "") or not image_id.startswith(f"{record_id}-"):
         raise not_found("No such image.")
     with ctx.db.session() as s:
         ver = _latest_pending(s, record_id)
         ids = set(json.loads(ver.row_json).get("image_ids") or []) if ver else set()
+        version = ver.version if ver else 0
     if image_id not in ids:
         raise not_found("No such image.")
     path = ctx.paths.pending_root / record_id / f"{image_id}.dcm"
     if not path.is_file():
         raise not_found("No such image.")
-    return render_png(path)
+    png = render_png(path, FULL_SIZE if full else 2048)
+    if full:
+        with ctx.db.transaction() as s:
+            recs.add_view(s, record_id, version, image_id, actor.user_id, now_iso())
+    return png

@@ -15,8 +15,13 @@ from app.auth.errors import Actor
 from app.services.auth import audit_view
 from app.services.auth.audit_view import AuditFilter
 from app.services.governance import ethics, lists
+from app.services.review import mode
 
 router = APIRouter(prefix="/api")
+
+
+class ReviewMode(BaseModel):
+    review_mode: str
 
 
 class Approval(BaseModel):
@@ -100,3 +105,12 @@ def audit_verify(
     actor: Annotated[Actor, Depends(require("audit.view"))],
 ) -> dict[str, Any]:
     return audit_view.verify(ctx, actor).as_dict()
+
+
+@router.put("/settings/review-mode")
+def put_review_mode(
+    body: ReviewMode,
+    ctx: Ctx,
+    actor: Annotated[Actor, Depends(require("ethics.configure"))],
+) -> dict[str, Any]:
+    return {"review_mode": mode.set_review_mode(ctx, actor, body.review_mode)}

@@ -2,11 +2,15 @@
 
 ``review_decision`` is the entry point for people: it checks the ``records.review`` permission and, while
 separation of duties is on (default), refuses a reviewer who started the record's job (SPEC §2, TR-ROLE-04,
-criterion 3). ``record_decision`` is the state machine underneath. Phase 5 adds the mandatory checkboxes,
-the approval note and the API.
+criterion 3). ``record_decision`` is the state machine underneath; it stores the ticked checkboxes and the
+approval note (written to the ``record.approved`` event, TR-REV-05) or the reject/exclude reason code and
+note. The review actions with the checkbox rules are in ``services/review/``.
 """
 
 from __future__ import annotations
+
+import json
+from collections.abc import Mapping
 
 from app.auth.errors import Actor, AppError, not_found
 from app.deid.record.finalrow import finding_codes
@@ -45,6 +49,8 @@ def record_decision(
     decision: str,
     finding_category: str | None = None,
     reason: str | None = None,
+    note: str | None = None,
+    checks: Mapping[str, bool] | None = None,
 ) -> None:
     """``decision`` = approved (needs a finding category), rejected or excluded (need a reason code)."""
     if decision == "approved" and finding_category not in finding_codes():
@@ -60,8 +66,35 @@ def record_decision(
         ver.state, ver.reviewer_id, ver.decided_at = decision, reviewer_id, now_iso()
         ver.finding_category, ver.hold_reason = finding_category, None
         record.state = decision if record.latest_version == version else record.state
-        details = {"version": version, "finding_category": finding_category, "reason": reason}
+        details: dict[str, object] = {
+            "version": version,
+            "finding_category": finding_category,
+            "reason": reason,
+        }
+        if decision == "approved":
+            ver.checks_json = json.dumps(dict(checks or {}), sort_keys=True)
+            ver.approval_note = (note or "").strip() or None
+            details |= {
+                "checks": sorted(k for k, v in (checks or {}).items() if v),
+                "note": ver.approval_note,
+            }
+        else:
+            ver.decision_reason, ver.decision_note = reason, (note or "").strip() or None
+            details["note_present"] = ver.decision_note is not None
         audit.append_event(s, _EVENTS[decision], "record", record_id, details, reviewer_id)
+
+
+def guard(ctx: ServiceContext, actor: Actor, record_id: str, version: int) -> None:
+    """``records.review`` permission, then separation of duties (403 for one's own job while it is on)."""
+    access.check(ctx, actor, "records.review", "records.review")
+    with ctx.db.session() as s:
+        ver = recs.get_version(s, record_id, version)
+        if ver is None:
+            raise not_found("No such record version.")
+        own_job = cfg.job_starter(s, ver.job_id) == actor.user_id
+        sod = sod_enabled(s)
+    if sod and own_job:
+        raise AppError(403, "separation_of_duties", SOD_REFUSAL)
 
 
 def review_decision(
@@ -73,15 +106,7 @@ def review_decision(
     finding_category: str | None = None,
     reason: str | None = None,
 ) -> None:
-    access.check(ctx, actor, "records.review", "records.review")
-    with ctx.db.session() as s:
-        ver = recs.get_version(s, record_id, version)
-        if ver is None:
-            raise not_found("No such record version.")
-        own_job = cfg.job_starter(s, ver.job_id) == actor.user_id
-        sod = sod_enabled(s)
-    if sod and own_job:
-        raise AppError(403, "separation_of_duties", SOD_REFUSAL)
+    guard(ctx, actor, record_id, version)
     try:
         record_decision(ctx, record_id, version, actor.user_id, decision, finding_category, reason)
     except DeidError as exc:

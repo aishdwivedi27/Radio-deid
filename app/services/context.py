@@ -30,6 +30,10 @@ class Paths:
         return self.app_data_dir / "work" / "pending"
 
     @property
+    def rejected_root(self) -> Path:
+        return self.app_data_dir / "work" / "rejected"
+
+    @property
     def key_path(self) -> Path:
         return self.app_data_dir / "secret.key"
 

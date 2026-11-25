@@ -55,6 +55,7 @@ APP_EVENTS: frozenset[str] = frozenset(
         "key.created", "key.viewed", "key.backup_requested", "key.rotate_requested",
         "reconcile.run",
         "exclusion.verified",  # SPEC §6.4 skip spot-check (Phase 4)
+        "retention.purged",  # SPEC §4 rejected work copies and withdrawn folders past retention (Phase 5)
     }
 )  # fmt: skip
 EVENTS: frozenset[str] = SPEC_EVENTS | APP_EVENTS

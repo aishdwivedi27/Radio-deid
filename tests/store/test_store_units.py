@@ -21,7 +21,7 @@ TABLES = {
     "records", "record_versions", "images", "source_files", "append_log", "exclusions", "ethics_approval",
     "list_versions", "patient_flags", "withdrawals", "licensees", "releases", "release_records", "reid_tests",
     "breaches", "audit_events", "alembic_version", "users", "user_roles", "sessions",
-    "settings", "jobs", "job_studies", "job_events",
+    "settings", "jobs", "job_studies", "job_events", "review_views",
 }  # fmt: skip
 
 

@@ -24,7 +24,8 @@ from app.deid.report.match import ReportMatches, match_reports
 from app.deid.types import DeidSettings, InputIndex, StudyGroup
 from app.services.context import ServiceContext, now_iso
 from app.services.jobs import events, finish, inputs, secure_files
-from app.services.records.ingest import IngestResult, ingest_study
+from app.services.jobs.summary import SKIP_PENDING, pending_link
+from app.services.records.ingest import PENDING_REVIEW, IngestResult, ingest_study
 from app.store.models.jobs import JobStudy
 from app.store.repos import jobs as jobs_repo
 from app.store.repos import records as recs
@@ -161,6 +162,10 @@ def _outcome(
             "rule_id": sc.rule_id,
             "detail_json": json.dumps(detail),
         }
+    if res.status == PENDING_REVIEW:  # D3: skipped, linked to the record still waiting for review
+        link = {"record_id": res.record_id, "version": res.version, "link": pending_link(res.record_id)}
+        return {"status": "excluded", "reason": SKIP_PENDING, "version": res.version,
+                "detail_json": json.dumps({"pending_review": link})}  # fmt: skip
     if res.status in ("duplicate", "unchanged"):
         status = _state_of(ctx, res.record_id)
         if status not in ("finalised", "awaiting_review", "auto_qa_failed"):
@@ -178,6 +183,9 @@ def _outcome(
 
 def _event_for(st: JobStudy, res: IngestResult | None, total: int) -> tuple[str, dict[str, object]]:
     base: dict[str, object] = {"index": st.ordinal + 1, "total": total, "record_id": st.record_id}
+    if st.status == "excluded" and st.reason == SKIP_PENDING:
+        return "record_skipped", {**base, "reason": st.reason, "version": st.version,
+                                  "link": pending_link(st.record_id)}  # fmt: skip
     if st.status == "excluded":
         return "record_excluded", {**base, "reason": st.reason, "rule_id": st.rule_id}
     rec = res.record if res else None

@@ -3,8 +3,11 @@ TR-COH-02, TR-COH-03, TR-ELIG-01.
 
 Source files are hashed first. A file whose SHA-256 or SOP instance is already in a finalised version is a
 duplicate and is dropped; a re-run of the same input therefore creates nothing. New files for a finalised
-record make version n+1 holding only the new images; new files for a record still under review are added
-to that pending version. An excluded study writes one hashed ``exclusions`` row and no files.
+record make version n+1 holding only the new images. A study brought again by another job while its record
+is still waiting for review (``awaiting_review`` or ``approved``) is skipped as ``already_pending_review``
+and the waiting version is left untouched (owner decision D3, 25 Nov 2026, DECISIONS D-041); within the
+same job (a resumed job) and for ``auto_qa_failed`` the new files are still added to the pending version.
+An excluded study writes one hashed ``exclusions`` row and no files.
 """
 
 from __future__ import annotations
@@ -29,11 +32,15 @@ from app.store.repos import ledger
 from app.store.repos import records as recs
 
 UNDER_REVIEW = ("awaiting_review", "auto_qa_failed", "approved")
+WAITING_FOR_REVIEWER = ("awaiting_review", "approved")
+PENDING_REVIEW = "already_pending_review"
 
 
 @dataclass
 class IngestResult:
-    status: str  # excluded | duplicate | unchanged | awaiting_review | auto_qa_failed
+    status: (
+        str  # excluded | duplicate | unchanged | awaiting_review | auto_qa_failed | already_pending_review
+    )
     record_id: str
     version: int | None = None
     record: PendingRecord | None = None
@@ -66,6 +73,14 @@ def _prior(ctx: ServiceContext, s: Session, record: Record | None, rerun: bool) 
     row = json.loads(fin.row_json)
     rows = _ordered_rows(s, record.record_id, row["image_ids"])
     return PriorVersion(ctx.paths.records_dir / record.record_id, record.finalised_version + 1, rows, row)
+
+
+def _waiting(s: Session, record: Record, job_id: str) -> int | None:
+    """The version still waiting for a reviewer, if another job made it (D3); ``None`` otherwise."""
+    latest = recs.get_version(s, record.record_id, record.latest_version)
+    if latest is None or latest.finalised_at is not None or latest.state not in WAITING_FOR_REVIEWER:
+        return None
+    return latest.version if latest.job_id != job_id else None
 
 
 def _new_files(s: Session, record_id: str, files: list[_File], use_pending: bool) -> list[_File]:
@@ -156,6 +171,9 @@ def ingest_study(
     files = [_File(f, sha256_file(f.path), ps.hmac_hex(key, "sop", f.sop_uid)) for f in group.files]
     with ctx.db.session() as s:
         record = recs.get_record(s, rid)
+        waiting = _waiting(s, record, settings.job_id) if record and not rerun else None
+        if waiting is not None:
+            return IngestResult(PENDING_REVIEW, rid, waiting)
         prior = _prior(ctx, s, record, rerun)
         new = _new_files(s, rid, files, use_pending=not rerun) if record else files
         c7 = recs.c7_index(s)

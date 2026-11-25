@@ -22,6 +22,11 @@ PROCESSED = ("finalised", "awaiting_review", "auto_qa_failed")
 PRE_APPROVAL_REASON = "PRE_APPROVAL_REAL_DATA"
 PRE_APPROVAL_NOTICE = "No real patient data may be processed before the ethics approval is recorded."
 COUNTS = ("finalised", "awaiting_review", "auto_qa_failed", "skipped", "errors", "not_done")
+SKIP_PENDING = "ALREADY_PENDING_REVIEW"  # D3: brought again while its record waits for review (D-041)
+
+
+def pending_link(record_id: str) -> str:
+    return f"/api/pending/{record_id}"
 
 
 def study_reasons() -> tuple[str, ...]:
@@ -93,6 +98,8 @@ def _study_into(row: FolderCounts, st: JobStudy, images: Counter[str]) -> None:
     row.counts[bucket] += 1
     if bucket == "skipped":
         row.by_reason[st.reason or "OTHER"] += 1
+    if st.reason == SKIP_PENDING:
+        row.notes.append(f"{st.record_id} already pending review: {pending_link(st.record_id)}")
     if st.status in PROCESSED:
         if st.with_report:
             row.with_report += 1
@@ -166,6 +173,11 @@ def job_summary(job: Job, studies: Sequence[JobStudy]) -> dict[str, Any]:
         "with_report": t.with_report,
         "without_report": t.without_report,
         "folders": [f.as_dict() for f in sm.folders],
+        "pending_review": [
+            {"record_id": st.record_id, "version": st.version, "link": pending_link(st.record_id)}
+            for st in studies
+            if st.reason == SKIP_PENDING
+        ],
         "balanced": sm.balanced,
         "notice": PRE_APPROVAL_NOTICE if refused else None,
     }

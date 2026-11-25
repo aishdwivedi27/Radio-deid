@@ -3,23 +3,27 @@ TR-ING-01, TR-REL-NF-01.
 
 It holds a cross-process lock while it runs, so only one worker exists per data root. On start it recovers
 (interrupted uploads failed, interrupted jobs queued to resume), then polls the jobs table. ``stop`` lets the
-current study finish; the job then stays ``processing`` and resumes at the next start.
+current study finish; the job then stays ``processing`` and resumes at the next start. Between jobs it
+calls the daily housekeeping (``maintenance.retention.tick``) at most once a minute.
 """
 
 from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 
 from filelock import Timeout
 
 from app.services.context import ServiceContext
 from app.services.jobs import create, run
+from app.services.maintenance import retention
 
 log = logging.getLogger(__name__)
 POLL_S = 0.5
 LOCK_RETRY_S = 5.0
+HOUSEKEEPING_S = 60.0
 
 
 class Worker:
@@ -27,6 +31,7 @@ class Worker:
         self.ctx, self.poll = ctx, poll
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._main, name="deid-worker", daemon=True)
+        self._next_housekeeping = 0.0
 
     def start(self) -> Worker:
         self._thread.start()
@@ -43,6 +48,15 @@ class Worker:
             run.run_job(self.ctx, job_id, self._stop.is_set)
             n += 1
         return n
+
+    def _housekeeping(self) -> None:
+        if time.monotonic() < self._next_housekeeping:
+            return
+        self._next_housekeeping = time.monotonic() + HOUSEKEEPING_S
+        try:
+            retention.tick(self.ctx)
+        except Exception as exc:  # noqa: BLE001 - housekeeping never stops the worker; type name only
+            log.error("retention purge error (%s)", type(exc).__name__)
 
     def _main(self) -> None:
         lock = create.worker_lock(self.ctx)
@@ -62,6 +76,7 @@ class Worker:
                 except Exception as exc:  # noqa: BLE001 - keep the worker alive; type name only
                     log.error("worker error (%s)", type(exc).__name__)
                     ran = 0
+                self._housekeeping()
                 if not ran:
                     self._stop.wait(self.poll)
         finally:

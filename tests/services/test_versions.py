@@ -3,7 +3,8 @@
 - a re-run of the same input creates no rows;
 - one new image for a finalised study → version 2, +1 image row, +1 record row carrying all image_ids;
 - a study split across two batches → version 2 holding only the batch-2 images;
-- new images while version 1 is still under review are added to version 1 (no extra version);
+- new images from another job while version 1 still waits for review are skipped (D3, D-041); a resumed
+  job still adds them to its own pending version;
 - finalising the same version twice does nothing the second time.
 """
 
@@ -16,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from app.deid.report.header import parse_header
+from app.deid.types import DeidSettings
 from app.services.context import ServiceContext
 from app.services.records.finalise import finalise
 from app.services.records.reconcile import reconcile
@@ -105,18 +107,20 @@ def test_split_study_across_batches(ctx: ServiceContext, tmp_path: Path, key: by
     assert_outputs_consistent(out, ctx)
 
 
-def test_new_images_while_under_review_join_the_pending_version(
+def test_new_images_from_another_job_while_under_review_are_skipped(
     ctx: ServiceContext, tmp_path: Path, key: bytes
-) -> None:
+) -> None:  # owner decision D3 (D-041): the waiting version is left untouched
     folder, extra = tmp_path / "in" / "a", tmp_path / "in" / "b"
     write_study(folder, 2, modality="CT", patient_id="DEMO-V-5")
     v1 = _one(ingest_folder(ctx, folder, key))
     add_image(folder, 3, prefix="X")
     extra.mkdir()
     (folder / "X0003").rename(extra / "X0003")
-    again = _one(ingest_folder(ctx, extra, key))
-    assert (again.record_id, again.version) == (v1.record_id, 1)
-    assert again.record is not None and len(again.record.image_rows) == 3
+    other_job = DeidSettings(job_id="J-OTHER", ocr_enabled=False, ner_enabled=False)
+    again = _one(ingest_folder(ctx, extra, key, other_job), "already_pending_review")
+    assert (again.record_id, again.version, again.record) == (v1.record_id, 1, None)
+    same_job = _one(ingest_folder(ctx, extra, key))  # a resumed job still adds to its own pending version
+    assert same_job.record is not None and len(same_job.record.image_rows) == 3
     approve_finalise(ctx, v1.record_id, 1)
     out = ctx.paths.output_root
     assert len(lines(out / "records.jsonl")) == 1 and len(lines(out / "images.jsonl")) == 3

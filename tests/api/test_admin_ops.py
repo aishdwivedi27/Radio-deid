@@ -122,7 +122,8 @@ def test_input_roots_and_separation_of_duties(staffed: tuple[Station, dict[str, 
         assert admin.put("/api/settings/input-roots", json={"input_roots": roots}).status_code == 400
     r = admin.put("/api/settings/input-roots", json={"input_roots": [str(good), str(good)]})
     assert r.json()["input_roots"] == [str(good.resolve())]
-    assert admin.get("/api/settings").json() == {"input_roots": [str(good.resolve())], "sod_enabled": True}
+    expected = {"input_roots": [str(good.resolve())], "sod_enabled": True, "retention_days": 7}
+    assert admin.get("/api/settings").json() == expected
     [(_, _, details)] = _events(station, "settings.changed")
     assert str(good) not in details and '"count":1' in details
     assert (

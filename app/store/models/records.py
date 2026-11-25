@@ -41,6 +41,27 @@ class RecordVersion(Base):
     decided_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[str] = mapped_column(String(32))
     finalised_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Phase 5 (SPEC §6.3): ticked checkboxes, approval note, reject/exclude reason code and note
+    checks_json: Mapped[str] = mapped_column(Text, default="{}")
+    approval_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decision_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ReviewView(Base):
+    """A reviewer opened one pending image at full size (SPEC §6.3, A7-I pixel check). TR-REV-05."""
+
+    __tablename__ = "review_views"
+    __table_args__ = (
+        UniqueConstraint("record_id", "version", "image_id", "user_id"),
+        Index("ix_review_views_record", "record_id", "version"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    record_id: Mapped[str] = mapped_column(String(13))
+    version: Mapped[int] = mapped_column(Integer)
+    image_id: Mapped[str] = mapped_column(String(32))
+    user_id: Mapped[str] = mapped_column(String(40))
+    viewed_at: Mapped[str] = mapped_column(String(32))
 
 
 class Image(Base):
