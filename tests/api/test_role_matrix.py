@@ -94,6 +94,15 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("POST", "/api/pending/approve-batch", {"json": {"record_ids": [_REC]}}),
     ("PUT", "/api/settings/retention", {"json": {}}),
     ("PUT", "/api/settings/review-mode", {"json": {}}),
+    # Phase 5 increment 2: records and downloads (every role may read; missing record → 404)
+    ("GET", "/api/records", {}),
+    ("GET", f"/api/records/{_REC}", {}),
+    ("GET", f"/api/records/{_REC}/preview.png", {}),
+    *(
+        ("GET", f"/api/downloads/{kind}.{fmt}", {})
+        for kind in ("records", "images", "withdrawals")
+        for fmt in ("csv", "jsonl", "json")
+    ),
 ]
 
 
