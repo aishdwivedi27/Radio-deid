@@ -7,6 +7,7 @@ a typed username or any patient data.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -19,9 +20,12 @@ class Actor:
 
 
 class AppError(Exception):
-    def __init__(self, status: int, code: str, message: str) -> None:
+    """``extra``: more fields for the JSON body (e.g. a gate report); IDs, codes and counts only."""
+
+    def __init__(self, status: int, code: str, message: str, extra: dict[str, Any] | None = None) -> None:
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
+        self.extra = extra or {}
 
 
 def bad_request(message: str, code: str = "invalid") -> AppError:

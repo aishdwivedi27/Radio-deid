@@ -107,6 +107,7 @@ ROW_SCHEMAS = {
     "record": "record.schema.json",
     "image": "image.schema.json",
     "withdrawal": "withdrawal.schema.json",
+    "manifest": "manifest.schema.json",  # release manifest (SPEC §13.4), not an appended line
 }
 
 

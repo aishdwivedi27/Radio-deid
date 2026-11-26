@@ -103,6 +103,24 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
         for kind in ("records", "images", "withdrawals")
         for fmt in ("csv", "jsonl", "json")
     ),
+    # Phase 5 increment 3: registers and release config (missing IDs / empty bodies → 404 or 422)
+    ("GET", "/api/licensees", {}),
+    ("GET", "/api/licensees/NO-SUCH", {}),
+    ("POST", "/api/licensees", {"json": {}}),
+    ("PUT", "/api/licensees/NO-SUCH", {"json": {}}),
+    ("GET", "/api/reid-tests", {}),
+    ("POST", "/api/reid-tests", {"json": {}}),
+    ("GET", "/api/breaches", {}),
+    ("POST", "/api/breaches", {"json": {}}),
+    ("POST", "/api/breaches/999999/ec-notified", {"json": {}}),
+    ("POST", "/api/breaches/999999/close", {"json": {}}),
+    ("POST", "/api/breaches/999999/pause", {"json": {"paused": True}}),
+    ("GET", "/api/settings/release", {}),
+    ("PUT", "/api/settings/release", {"json": {}}),
+    ("POST", "/api/releases", {"json": {"export_type": "release", "licensee_id": "NO-SUCH"}}),
+    ("GET", "/api/releases", {}),
+    ("GET", "/api/releases/R000000000000", {}),
+    ("GET", "/api/releases/R000000000000/download", {}),
 ]
 
 
@@ -113,11 +131,18 @@ def _routes(app: Any) -> list[Any]:
     return [r for r in out if getattr(r, "path", "").startswith("/api")]
 
 
-def _permission(route: Any) -> str | None:
+def _permission(route: Any) -> str | tuple[str, ...] | None:
+    """The route's permission, or a tuple when any one of several permissions admits (``require_any``)."""
     for dep in route.dependant.dependencies:
         if hasattr(dep.call, "permission"):
-            return str(dep.call.permission)
+            perm = dep.call.permission
+            return perm if isinstance(perm, str) else tuple(perm)
     return None
+
+
+def _allowed(permission: str | tuple[str, ...]) -> set[str]:
+    perms = (permission,) if isinstance(permission, str) else permission
+    return set().union(*(SPEC_TABLE[p] for p in perms))
 
 
 def _template(path: str, routes: list[Any], method: str) -> Any:
@@ -157,7 +182,7 @@ def test_role_matrix(staffed: tuple[Station, dict[str, TestClient]], role: str) 
             and r.headers.get("content-type", "").startswith("application/json")
             and (r.json().get("error") == "forbidden")
         )
-        expected_denied = role not in SPEC_TABLE[permission]
+        expected_denied = role not in _allowed(permission)
         assert denied == expected_denied, f"{role} {method} {path} -> {r.status_code} {r.text[:120]}"
 
 

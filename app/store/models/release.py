@@ -1,6 +1,7 @@
 """Licensees, releases, re-identification tests and breaches (SPEC §13.3-§13.7, §14).
 
-Schema only in Phase 2; the release gate and the registers arrive in later phases.
+Schema from Phase 2; the registers (licensees, re-identification tests, breaches) are written from Phase 5
+(migration 0006 adds who opened, paused and closed a breach). The release gate arrives in Phase 5 increment 4.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ class Licensee(Base):
     confidentiality_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
     deletion_certificate_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
     created_at: Mapped[str] = mapped_column(String(32))
+    updated_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class Release(Base):
@@ -40,6 +42,12 @@ class Release(Base):
     gate_report_json: Mapped[str] = mapped_column(Text, default="{}")
     created_by: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[str] = mapped_column(String(32))
+    zip_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    record_count: Mapped[int] = mapped_column(Integer, default=0)
+    image_count: Mapped[int] = mapped_column(Integer, default=0)
+    filter_json: Mapped[str] = mapped_column(Text, default="{}")
+    failure_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    completed_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class ReleaseRecord(Base):
@@ -77,3 +85,7 @@ class Breach(Base):
     statutory_notes: Mapped[str] = mapped_column(Text, default="")
     closed_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
     releases_paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    opened_by: Mapped[str] = mapped_column(String(40), default="")
+    paused_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    paused_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    closed_by: Mapped[str | None] = mapped_column(String(40), nullable=True)

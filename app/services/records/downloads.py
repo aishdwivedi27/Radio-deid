@@ -30,7 +30,7 @@ class Download:
     body: Iterator[bytes]
 
 
-def _limit(ctx: ServiceContext, path: Path) -> int:
+def acknowledged_size(ctx: ServiceContext, path: Path) -> int:
     with ctx.db.session() as s:
         logged = append_log.max_offset(s, path.name)
     if path.suffix == ".csv" and path.exists():
@@ -62,4 +62,4 @@ def download(ctx: ServiceContext, actor: Actor, kind: str, fmt: str) -> Download
     if fmt == "json":
         return Download(name, MEDIA[fmt], export_json_array(ctx, kind))
     path = ctx.paths.output_file(name)
-    return Download(name, MEDIA[fmt], _stream(path, _limit(ctx, path)))
+    return Download(name, MEDIA[fmt], _stream(path, acknowledged_size(ctx, path)))

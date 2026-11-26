@@ -38,6 +38,13 @@ def check(ctx: ServiceContext, actor: Actor, permission: str, where: str) -> Non
         raise deny(ctx, actor, permission, where)
 
 
+def check_any(ctx: ServiceContext, actor: Actor, permissions: tuple[str, ...], where: str) -> None:
+    """Allowed if the actor holds any one of ``permissions`` (e.g. reading a register that its Custodian
+    keeps and that release makers need to see)."""
+    if not any(has_permission(actor.roles, p) for p in permissions):
+        raise deny(ctx, actor, "|".join(permissions), where)
+
+
 def confirm_password(
     ctx: ServiceContext, actor: Actor, password: str | None, permission: str, where: str
 ) -> None:

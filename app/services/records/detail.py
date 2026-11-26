@@ -29,7 +29,7 @@ def _latest_row(detail: dict[str, Any]) -> dict[str, Any] | None:
     return rows[0] if rows else None
 
 
-def _image_rows(images: list[dict[str, Any]], row: dict[str, Any]) -> list[dict[str, Any]]:
+def image_rows(images: list[dict[str, Any]], row: dict[str, Any]) -> list[dict[str, Any]]:
     """The newest image row per image_id, in the order of the record's ``image_ids``."""
     latest: dict[str, dict[str, Any]] = {}
     for img in images:
@@ -84,7 +84,7 @@ def record_detail(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str
     row = _latest_row(detail) if detail else None
     if detail is None or row is None:
         raise not_found("No such finalised record.")
-    images = _image_rows(detail.pop("images"), row)
+    images = image_rows(detail.pop("images"), row)
     detail["versions"] = [v for v in detail["versions"] if v["finalised_at"]]
     detail["images"] = images
     if detail["state"] == "withdrawn":

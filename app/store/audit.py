@@ -56,6 +56,8 @@ APP_EVENTS: frozenset[str] = frozenset(
         "reconcile.run",
         "exclusion.verified",  # SPEC §6.4 skip spot-check (Phase 4)
         "retention.purged",  # SPEC §4 rejected work copies and withdrawn folders past retention (Phase 5)
+        "release_config.changed",  # SPEC §13.2/§13.3 k and OPT_OUT freshness N (Phase 5)
+        "breach.paused", "breach.resumed",  # SPEC §14 Custodian pauses or resumes all releases (TR-BRCH-02)
     }
 )  # fmt: skip
 EVENTS: frozenset[str] = SPEC_EVENTS | APP_EVENTS

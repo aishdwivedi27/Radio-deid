@@ -69,3 +69,21 @@ def require(permission: str) -> Callable[..., Actor]:
 
     dep.permission = permission  # type: ignore[attr-defined]  # read by the route-coverage test
     return dep
+
+
+def require_any(*permissions: str) -> Callable[..., Actor]:
+    """Like ``require`` but admits a holder of any one of ``permissions``."""
+
+    def dep(
+        request: Request,
+        ctx: Ctx,
+        info: Annotated[sess.SessionInfo, Depends(session_dep)],
+    ) -> Actor:
+        if info.stage != sess.ACTIVE:
+            raise AppError(403, "stage", f"Finish signing in first (current step: {info.stage}).")
+        actor = Actor(info.user_id, info.roles, info.id)
+        access.check_any(ctx, actor, permissions, route_name(request))
+        return actor
+
+    dep.permission = permissions  # type: ignore[attr-defined]  # read by the route-coverage test
+    return dep

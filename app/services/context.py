@@ -34,6 +34,15 @@ class Paths:
         return self.app_data_dir / "work" / "rejected"
 
     @property
+    def release_tmp(self) -> Path:
+        """Release packages are built here, then moved into ``releases_dir`` (SPEC §13.4)."""
+        return self.app_data_dir / "work" / "release_tmp"
+
+    @property
+    def releases_dir(self) -> Path:
+        return self.output_root / "releases"
+
+    @property
     def key_path(self) -> Path:
         return self.app_data_dir / "secret.key"
 

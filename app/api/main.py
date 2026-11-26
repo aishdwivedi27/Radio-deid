@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api import middleware
-from app.api.routes import admin, auth, governance, jobs, pending, records, setup
+from app.api.routes import admin, auth, governance, jobs, pending, records, registers, releases, setup
 from app.config import DEFAULT_PORT, Settings
 from app.services.context import ServiceContext
 from app.services.startup import install_log_filter, startup
@@ -70,7 +70,7 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    for module in (setup, auth, admin, governance, jobs, pending, records):
+    for module in (setup, auth, admin, governance, jobs, pending, records, registers, releases):
         app.include_router(module.router)
 
     if web_dist is not None and (web_dist / "index.html").is_file():
