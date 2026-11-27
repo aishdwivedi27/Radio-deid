@@ -1,0 +1,103 @@
+.shell-header {
+  background: var(--header);
+  color: var(--header-text);
+}
+.shell-bar {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.shell-brand {
+  color: var(--header-text);
+  font-weight: 700;
+  text-decoration: none;
+  margin-right: auto;
+}
+.shell-menu-btn {
+  min-width: 44px;
+  min-height: 40px;
+  font-size: 1.2rem;
+  color: var(--header-text);
+  background: transparent;
+  border: 1px solid var(--header-muted);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.shell-nav {
+  display: none;
+  width: 100%;
+  order: 3;
+}
+.shell-nav.open {
+  display: block;
+}
+.shell-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shell-nav a {
+  display: block;
+  padding: 8px 10px;
+  color: var(--header-text);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+.shell-nav a[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 -2px 0 var(--header-text);
+}
+.shell-nav a:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.shell-nav a:focus-visible,
+.shell-brand:focus-visible,
+.shell-menu-btn:focus-visible,
+.shell-signout:focus-visible {
+  outline-color: var(--header-text);
+}
+.shell-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  order: 4;
+  justify-content: space-between;
+}
+.shell-user-name {
+  color: var(--header-text);
+  overflow-wrap: anywhere;
+}
+.shell-roles {
+  color: var(--header-muted);
+}
+.shell-signout {
+  min-height: 34px;
+  padding: 4px 12px;
+}
+
+@media (min-width: 1100px) {
+  .shell-menu-btn {
+    display: none;
+  }
+  .shell-nav,
+  .shell-nav.open {
+    display: block;
+    width: auto;
+    order: 0;
+  }
+  .shell-nav ul {
+    flex-direction: row;
+  }
+  .shell-user {
+    width: auto;
+    order: 0;
+  }
+}

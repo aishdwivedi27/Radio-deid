@@ -32,6 +32,16 @@ def add_approval(s: Session, fields: dict[str, Any], now: str) -> EthicsApproval
     return approval
 
 
+def approvals(s: Session) -> Sequence[EthicsApproval]:
+    """Every approval, newest first (the history is kept, SPEC §12.1)."""
+    return s.scalars(select(EthicsApproval).order_by(EthicsApproval.id.desc())).all()
+
+
+def list_versions(s: Session) -> Sequence[ListVersion]:
+    """Every patient-list import, newest first (SPEC §12.2)."""
+    return s.scalars(select(ListVersion).order_by(ListVersion.id.desc())).all()
+
+
 def add_list_version(s: Session, list_type: str, rows: int, matched: int, importer_id: str, now: str) -> int:
     lv = ListVersion(
         list_type=list_type, rows=rows, matched=matched, importer_id=importer_id, imported_at=now

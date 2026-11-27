@@ -22,6 +22,7 @@ from app.api import middleware
 from app.api.routes import (
     admin,
     auth,
+    dashboard,
     governance,
     jobs,
     pending,
@@ -81,7 +82,19 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    for module in (setup, auth, admin, governance, jobs, pending, records, registers, releases, reports):
+    for module in (
+        setup,
+        auth,
+        admin,
+        dashboard,
+        governance,
+        jobs,
+        pending,
+        records,
+        registers,
+        releases,
+        reports,
+    ):
         app.include_router(module.router)
 
     if web_dist is not None and (web_dist / "index.html").is_file():

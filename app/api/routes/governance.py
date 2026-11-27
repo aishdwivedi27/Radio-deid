@@ -42,6 +42,16 @@ class Approval(BaseModel):
     ec_amendment_refs: list[str] = []
 
 
+@router.get("/ethics/approval")
+def get_approval(ctx: Ctx, actor: Annotated[Actor, Depends(require("ethics.configure"))]) -> dict[str, Any]:
+    return ethics.view(ctx, actor)
+
+
+@router.get("/lists")
+def get_lists(ctx: Ctx, actor: Annotated[Actor, Depends(require("lists.import"))]) -> dict[str, Any]:
+    return lists.versions(ctx, actor)
+
+
 @router.post("/ethics/approval")
 def record_approval(
     body: Approval,

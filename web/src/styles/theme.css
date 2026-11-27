@@ -1,0 +1,61 @@
+/* Design tokens (Phase 6 design rules). One neutral slate/navy hue; green/amber/red only for status.
+   Every text/background pair used is checked for contrast >= 4.5:1 by src/styles/contrast.test.ts. */
+
+:root {
+  color-scheme: light dark;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --fill: #eef2f6;
+  --header: #1c2b3a;
+  --header-text: #f1f5f9;
+  --header-muted: #cbd5e1;
+  --text: #334155;
+  --heading: #1c2b3a;
+  --muted: #526173;
+  --border: #cbd5e1;
+  --accent: #1f4e79;
+  --accent-text: #ffffff;
+  --focus: #1f4e79;
+
+  --ok-fg: #1d6236;
+  --ok-bg: #e5f1e9;
+  --warn-fg: #7a4a00;
+  --warn-bg: #fbf0d9;
+  --bad-fg: #9b1c1c;
+  --bad-bg: #f9e4e4;
+  --info-fg: #1f4e79;
+  --info-bg: #e6eef6;
+
+  --radius: 6px;
+  --gap: 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1720;
+    --surface: #16212d;
+    --fill: #1c2836;
+    --header: #0b141d;
+    --header-text: #e2e8f0;
+    --header-muted: #a7b3c2;
+    --text: #d7dee7;
+    --heading: #eef2f6;
+    --muted: #a7b3c2;
+    --border: #3b4a5c;
+    --accent: #8db7e0;
+    --accent-text: #0b141d;
+    --focus: #8db7e0;
+
+    --ok-fg: #86d2a1;
+    --ok-bg: #13261b;
+    --warn-fg: #e8c27a;
+    --warn-bg: #2b2213;
+    --bad-fg: #f2a7a7;
+    --bad-bg: #2d1717;
+    --info-fg: #a9c9ea;
+    --info-bg: #15263a;
+  }
+}

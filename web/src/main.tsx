@@ -1,9 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { HomePage } from "./pages/HomePage";
+import { App } from "./app/App";
+import { SessionProvider } from "./app/session";
+import "./styles/theme.css";
+import "./styles/base.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <HomePage />
+    <SessionProvider>
+      <App />
+    </SessionProvider>
   </StrictMode>,
 );

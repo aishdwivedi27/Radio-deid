@@ -40,6 +40,11 @@ class Toggle(BaseModel):
     enabled: bool
 
 
+class Processing(BaseModel):
+    ocr_enabled: bool
+    ner_enabled: bool
+
+
 class Retention(BaseModel):
     retention_days: int
 
@@ -149,6 +154,15 @@ def put_sod(
     actor: Annotated[Actor, Depends(require("settings.technical"))],
 ) -> dict[str, Any]:
     return {"sod_enabled": tech.set_sod(ctx, actor, body.enabled)}
+
+
+@router.put("/settings/processing")
+def put_processing(
+    body: Processing,
+    ctx: Ctx,
+    actor: Annotated[Actor, Depends(require("settings.technical"))],
+) -> dict[str, Any]:
+    return tech.set_processing(ctx, actor, body.ocr_enabled, body.ner_enabled)
 
 
 @router.put("/settings/retention")

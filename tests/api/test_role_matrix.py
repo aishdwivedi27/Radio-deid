@@ -123,6 +123,11 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("GET", "/api/releases/R000000000000/download", {}),
     # Phase 5 increment 5: EC annual report (Custodian and Auditor; an empty period still answers 200)
     ("GET", "/api/reports/ec-annual", {"params": {"from": "2020-01-01", "to": "2020-01-31"}}),
+    # Phase 6 increment 1: reads for the UI screens and the OCR/NER switches (empty body → 422)
+    ("GET", "/api/dashboard", {}),
+    ("GET", "/api/ethics/approval", {}),
+    ("GET", "/api/lists", {}),
+    ("PUT", "/api/settings/processing", {"json": {}}),
 ]
 
 

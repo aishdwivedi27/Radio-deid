@@ -21,6 +21,7 @@ from app.deid.types import DeidError, ScreenContext
 from app.services.auth import access
 from app.services.context import ServiceContext, now_iso
 from app.store import audit
+from app.store.models.governance import EthicsApproval
 from app.store.repos import governance as gov
 from app.store.repos import records as recs
 
@@ -119,3 +120,33 @@ def assert_not_preapproval(s: Session) -> None:
     """Called by every release, re-identification sample and catalogue export (TR-COH-05)."""
     if gov.active_approval(s) is None:
         raise AppError(409, "preapproval", PREAPPROVAL_REFUSAL)
+
+
+_VIEW_FIELDS = (
+    "committee_name", "approval_ref", "protocol_version", "approval_date", "expiry_date", "archive_start",
+    "waiver_cutoff", "cohort_cap", "cap_unit", "notice_start", "optout_window_days", "legal_opinion",
+    "legal_opinion_date", "active", "created_at", "created_by",
+)  # fmt: skip
+
+
+def _approval_dict(a: EthicsApproval) -> dict[str, object]:
+    out: dict[str, object] = {"approval_id": a.id}
+    out |= {f: getattr(a, f) for f in _VIEW_FIELDS}
+    out["ec_amendment_refs"] = json.loads(a.ec_amendment_refs_json or "[]")
+    return out
+
+
+def view(ctx: ServiceContext, actor: Actor) -> dict[str, object]:
+    """The active approval, the history and the cohort usage, for the Custodian's ethics screen (Phase 6).
+    Staff-entered configuration only; the committee name stays on this Custodian-only screen (D-051)."""
+    access.check(ctx, actor, "ethics.configure", "ethics.view")
+    with ctx.db.session() as s:
+        rows = [_approval_dict(a) for a in gov.approvals(s)]
+        studies, images = recs.usage(s)
+    active = next((r for r in rows if r["active"]), None)
+    return {
+        "preapproval": active is None,
+        "active": active,
+        "history": rows,
+        "usage": {"studies": studies, "images": images},
+    }

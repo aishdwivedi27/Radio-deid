@@ -1,4 +1,4 @@
-// Typed API client. Pages call these functions; they never call fetch directly (CLAUDE.md, Architecture).
+// Public status calls used before sign-in. Pages call these functions; they never call fetch directly.
 
 export interface Health {
   status: "ok";

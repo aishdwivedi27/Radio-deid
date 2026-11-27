@@ -154,3 +154,15 @@ def in_state(s: Session, state: str) -> Sequence[RecordVersion]:
     """Every version in ``state`` (the retention purge compares the decision times itself)."""
     q = select(RecordVersion).where(RecordVersion.state == state)
     return s.scalars(q.order_by(RecordVersion.record_id, RecordVersion.version)).all()
+
+
+def state_counts(s: Session) -> dict[str, int]:
+    """Record versions per state (dashboard counts, Phase 6)."""
+    rows = s.execute(select(RecordVersion.state, func.count()).group_by(RecordVersion.state)).all()
+    return {state: int(n) for state, n in rows}
+
+
+def finalised_on(s: Session, day: str) -> int:
+    """Record versions finalised on ``day`` (YYYY-MM-DD, the station's local date)."""
+    q = select(func.count()).select_from(RecordVersion).where(RecordVersion.finalised_at.like(f"{day}%"))
+    return int(s.scalar(q) or 0)

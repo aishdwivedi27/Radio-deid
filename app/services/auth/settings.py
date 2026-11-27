@@ -19,8 +19,9 @@ from sqlalchemy.orm import Session
 from app.auth.errors import Actor, bad_request
 from app.services.auth import access
 from app.services.context import ServiceContext, now_iso
-from app.services.jobs import inputs
+from app.services.jobs import inputs, processing
 from app.store import audit
+from app.store.repos import governance as gov
 from app.store.repos import settings as cfg
 
 INPUT_ROOTS = inputs.INPUT_ROOTS
@@ -81,8 +82,33 @@ def set_sod(ctx: ServiceContext, actor: Actor, enabled: bool) -> bool:
     return enabled
 
 
+def set_processing(ctx: ServiceContext, actor: Actor, ocr: bool, ner: bool) -> dict[str, bool]:
+    """OCR and NER switches (SPEC §2 technical settings), audited ``settings.changed`` per changed key."""
+    access.check(ctx, actor, "settings.technical", "settings.processing")
+    with ctx.db.transaction() as s:
+        before = processing.effective(s)
+        for key, old, new in ((processing.OCR, before[0], ocr), (processing.NER, before[1], ner)):
+            cfg.put(s, key, "true" if new else "false", actor.user_id, now_iso())
+            if old != new:
+                details = {"key": key, "from": old, "to": new}
+                audit.append_event(s, "settings.changed", "setting", key, details, actor.user_id)
+    return {"ocr_enabled": ocr, "ner_enabled": ner}
+
+
 def view(ctx: ServiceContext, actor: Actor, configured: tuple[Path, ...]) -> dict[str, object]:
+    """Technical settings for the Admin screen. ``output_root`` comes from settings.toml (read-only here);
+    the date mode is locked to ``shift`` while an ethics approval is active (SPEC §16 X5)."""
     access.check(ctx, actor, "settings.technical", "settings.view")
     with ctx.db.session() as s:
         sod = sod_enabled(s)
-    return {"input_roots": [str(p) for p in input_roots(ctx, configured)], "sod_enabled": sod}
+        ocr, ner = processing.effective(s)
+        locked = gov.active_approval(s) is not None
+    return {
+        "input_roots": [str(p) for p in input_roots(ctx, configured)],
+        "sod_enabled": sod,
+        "output_root": str(ctx.paths.output_root),
+        "ocr_enabled": ocr,
+        "ner_enabled": ner,
+        "date_mode": "shift",
+        "date_mode_locked": locked,
+    }

@@ -23,7 +23,7 @@ from app.deid.keys import load_or_create_key
 from app.deid.report.match import ReportMatches, match_reports
 from app.deid.types import DeidSettings, InputIndex, StudyGroup
 from app.services.context import ServiceContext, now_iso
-from app.services.jobs import events, finish, inputs, secure_files
+from app.services.jobs import events, finish, inputs, processing, secure_files
 from app.services.jobs.summary import SKIP_PENDING, pending_link
 from app.services.records.ingest import PENDING_REVIEW, IngestResult, ingest_study
 from app.store.models.jobs import JobStudy
@@ -32,7 +32,7 @@ from app.store.repos import records as recs
 
 log = logging.getLogger(__name__)
 
-OCR_ENABLED = True  # technical settings (SPEC §2) arrive with the settings screen; tests switch these off
+OCR_ENABLED = True  # defaults when the Admin has set no value (services/jobs/processing.py); tests switch off
 NER_ENABLED = True
 ROOT_KEY, ROOT_NAME = "root", "(root)"
 
@@ -206,7 +206,9 @@ def _one(ctx: ServiceContext, job_id: str, st: JobStudy, ix: Indexed, key: bytes
     folder = st.folder_key
     events.emit(ctx, job_id, "record_start", {"index": st.ordinal + 1, "total": total,
                                               "record_id": st.record_id, "folder": folder})  # fmt: skip
-    settings = DeidSettings(job_id=job_id, ocr_enabled=OCR_ENABLED, ner_enabled=NER_ENABLED)
+    with ctx.db.session() as s:
+        ocr, ner = processing.effective(s, OCR_ENABLED, NER_ENABLED)  # Admin switches (Phase 6)
+    settings = DeidSettings(job_id=job_id, ocr_enabled=ocr, ner_enabled=ner)
     res: IngestResult | None = None
     try:
         res = ingest_study(ctx, group, report, key, settings)

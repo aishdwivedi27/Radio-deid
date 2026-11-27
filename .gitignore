@@ -46,3 +46,6 @@ reference/.venv/
 *.dcm
 !/reference/samples/*.dcm
 !/tests/fixtures/samples/*.dcm
+
+# Playwright MCP session artefacts (screenshots, snapshots)
+.playwright-mcp/

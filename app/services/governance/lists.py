@@ -20,6 +20,7 @@ from app.deid.keys import load_or_create_key
 from app.services.auth import access
 from app.services.context import ServiceContext
 from app.services.records.withdraw import LIST_TYPES, FlagResult, add_flags
+from app.store.repos import governance as gov
 
 MAX_BYTES = 5 * 1024 * 1024
 _ID_COLUMNS = ("uhid", "patient_id", "patientid")
@@ -78,3 +79,18 @@ def import_list(ctx: ServiceContext, actor: Actor, list_type: str, body: bytes) 
         raise AppError(409, "no_key", "The Custodian must create the key first.")
     entries = parse_csv(body, list_type, load_or_create_key(ctx.paths.key_path))
     return add_flags(ctx, list_type, entries, actor.user_id)
+
+
+def versions(ctx: ServiceContext, actor: Actor) -> dict[str, object]:
+    """List versions, newest first, and the last import per type (G3 freshness, SPEC §13.3). Counts only."""
+    access.check(ctx, actor, "lists.import", "lists.view")
+    with ctx.db.session() as s:
+        rows = [
+            {"list_version": v.id, "list_type": v.list_type, "rows": v.rows, "matched": v.matched,
+             "importer_id": v.importer_id, "imported_at": v.imported_at}
+            for v in gov.list_versions(s)
+        ]  # fmt: skip
+    last: dict[str, object] = {}
+    for r in rows:
+        last.setdefault(str(r["list_type"]), r["imported_at"])
+    return {"versions": rows, "last_import": {t: last.get(t) for t in LIST_TYPES}}
