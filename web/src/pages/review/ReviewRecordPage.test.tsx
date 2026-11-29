@@ -67,7 +67,7 @@ describe("Review record", () => {
     expect(screen.getByLabelText("Redacted report text").textContent).toContain(`Record ID: ${RID}`);
     expect(screen.getByText("PDF")).toBeTruthy();
     expect(screen.getByText(/C8 pass/)).toBeTruthy();
-    expect(screen.getByText(/byte-identical to the line that will be appended/)).toBeTruthy();
+    expect(screen.getByText(/byte-identical to the record.s line in records.jsonl/)).toBeTruthy();
   });
 
   it("keeps Approve disabled until every required box is ticked (T4, T24)", async () => {

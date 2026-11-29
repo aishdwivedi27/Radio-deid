@@ -15,11 +15,12 @@ from fastapi.responses import Response, StreamingResponse
 
 from app.api.deps import Ctx, require
 from app.auth.errors import Actor
-from app.services.records import browse, detail, downloads
+from app.services.records import browse, detail, downloads, facets
 from app.services.records.query import RecordFilters
 
 router = APIRouter(prefix="/api")
 RecordId = Annotated[str, Path(pattern=r"^S[0-9A-F]{12}$")]
+ImageId = Annotated[str, Path(pattern=r"^S[0-9A-F]{12}-\d{4}-\d{6}(-[a-z])?$")]
 View = Annotated[Actor, Depends(require("records.view"))]
 
 
@@ -44,6 +45,11 @@ def list_records(
     return browse.browse(ctx, actor, filters, q, page)
 
 
+@router.get("/records/filters")
+def record_filters(ctx: Ctx, actor: View) -> dict[str, Any]:
+    return facets.record_filters(ctx, actor)
+
+
 @router.get("/records/{record_id}")
 def get_record(record_id: RecordId, ctx: Ctx, actor: View) -> dict[str, Any]:
     return detail.record_detail(ctx, actor, record_id)
@@ -52,6 +58,11 @@ def get_record(record_id: RecordId, ctx: Ctx, actor: View) -> dict[str, Any]:
 @router.get("/records/{record_id}/preview.png")
 def preview(record_id: RecordId, ctx: Ctx, actor: View) -> Response:
     return Response(detail.preview_png(ctx, actor, record_id), media_type="image/png")
+
+
+@router.get("/records/{record_id}/image/{image_id}.png")
+def image(record_id: RecordId, image_id: ImageId, ctx: Ctx, actor: View, full: bool = False) -> Response:
+    return Response(facets.image_png(ctx, actor, record_id, image_id, full), media_type="image/png")
 
 
 @router.get("/downloads/{kind}.{fmt}")

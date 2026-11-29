@@ -7,6 +7,8 @@ import { SkipSpotCheckPage } from "../pages/jobs/SkipSpotCheckPage";
 import { ReviewQueuePage } from "../pages/review/ReviewQueuePage";
 import { ReviewRecordPage } from "../pages/review/ReviewRecordPage";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
+import { RecordDetailPage } from "../pages/records/RecordDetailPage";
+import { RecordsPage } from "../pages/records/RecordsPage";
 import { matchPath } from "./router";
 
 export interface RouteDef {
@@ -36,8 +38,11 @@ export const ROUTES: RouteDef[] = [
     pattern: "/review/:rid", title: "Review record", anyOf: ["pending.view"],
     render: (p) => <ReviewRecordPage key={p.rid} rid={p.rid} />,
   },
-  { pattern: "/records", title: "Records", anyOf: ["records.view"], render: later("Records") },
-  { pattern: "/records/:rid", title: "Record detail", anyOf: ["records.view"], render: later("Record detail") },
+  { pattern: "/records", title: "Records", anyOf: ["records.view"], render: () => <RecordsPage /> },
+  {
+    pattern: "/records/:rid", title: "Record detail", anyOf: ["records.view"],
+    render: (p) => <RecordDetailPage key={p.rid} rid={p.rid} />,
+  },
   { pattern: "/releases", title: "Releases", anyOf: ["releases.create"], render: later("Releases") },
   { pattern: "/releases/new", title: "New release", anyOf: ["releases.create"], render: later("New release") },
   { pattern: "/custodian", title: "Governance", anyOf: ["ethics.configure", "breaches.manage"], render: later("Governance") },

@@ -100,6 +100,8 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("GET", "/api/records", {}),
     ("GET", f"/api/records/{_REC}", {}),
     ("GET", f"/api/records/{_REC}/preview.png", {}),
+    ("GET", "/api/records/filters", {}),
+    ("GET", f"/api/records/{_REC}/image/{_REC}-0001-000001.png", {}),
     *(
         ("GET", f"/api/downloads/{kind}.{fmt}", {})
         for kind in ("records", "images", "withdrawals")

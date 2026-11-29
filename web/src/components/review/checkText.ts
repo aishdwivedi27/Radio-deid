@@ -11,10 +11,10 @@ export const CHECK_TEXT: Record<string, string> = {
   C2: "Every file: Accession Number and Study ID equal the Record ID; Patient ID and Name equal the Patient code.",
   C3: "Every file: Image Comments equal its file name and Image ID, which starts with the Record ID.",
   C4: "The report's Record ID, Patient code and image list match the files (only when there is a report).",
-  C5: "The image rows to be appended list exactly the image files: same IDs, count and SHA-256.",
+  C5: "The image rows list exactly the image files: same IDs, count and SHA-256.",
   C6: "The record row's image count and IDs match; the report checksum matches the file.",
   C7: "No Record ID or Image ID collides with a finalised record of a different study.",
-  C8: "record.json is byte-identical to the line that will be appended.",
+  C8: "record.json is byte-identical to the record's line in records.jsonl.",
 };
 
 export const FLAG_TEXT: Record<string, string> = {
