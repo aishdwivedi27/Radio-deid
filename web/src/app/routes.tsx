@@ -4,6 +4,8 @@ import { JobProgressPage } from "../pages/jobs/JobProgressPage";
 import { JobsListPage } from "../pages/jobs/JobsListPage";
 import { NewJobPage } from "../pages/jobs/NewJobPage";
 import { SkipSpotCheckPage } from "../pages/jobs/SkipSpotCheckPage";
+import { ReviewQueuePage } from "../pages/review/ReviewQueuePage";
+import { ReviewRecordPage } from "../pages/review/ReviewRecordPage";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
 import { matchPath } from "./router";
 
@@ -29,8 +31,11 @@ export const ROUTES: RouteDef[] = [
     pattern: "/jobs/:jobId/skips", title: "Skip spot-check", anyOf: ["exclusions.view"],
     render: (p) => <SkipSpotCheckPage key={p.jobId} jobId={p.jobId} />,
   },
-  { pattern: "/review", title: "Review queue", anyOf: ["pending.view"], render: later("Review queue") },
-  { pattern: "/review/:rid", title: "Review record", anyOf: ["pending.view"], render: later("Review record") },
+  { pattern: "/review", title: "Review queue", anyOf: ["pending.view"], render: () => <ReviewQueuePage /> },
+  {
+    pattern: "/review/:rid", title: "Review record", anyOf: ["pending.view"],
+    render: (p) => <ReviewRecordPage key={p.rid} rid={p.rid} />,
+  },
   { pattern: "/records", title: "Records", anyOf: ["records.view"], render: later("Records") },
   { pattern: "/records/:rid", title: "Record detail", anyOf: ["records.view"], render: later("Record detail") },
   { pattern: "/releases", title: "Releases", anyOf: ["releases.create"], render: later("Releases") },

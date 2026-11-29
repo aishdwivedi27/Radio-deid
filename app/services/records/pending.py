@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.auth.errors import Actor, not_found
 from app.deid.record.columns import IMAGE_COLUMNS, RECORD_COLUMNS
@@ -21,11 +23,13 @@ from app.deid.record.flatten import image_csv, record_csv
 from app.deid.record.preview import render_png
 from app.deid.review import category, checks
 from app.services.auth import access
+from app.services.auth.settings import sod_enabled
 from app.services.context import ServiceContext, now_iso
 from app.services.review.mode import review_mode
 from app.store.models.records import Record, RecordVersion
 from app.store.output.csv_writer import encode_row
 from app.store.repos import records as recs
+from app.store.repos import settings as cfg
 
 PENDING_STATES = ("awaiting_review", "auto_qa_failed")
 FULL_SIZE = 1 << 16  # larger than any image side: thumbnail() never shrinks it
@@ -59,6 +63,7 @@ def list_pending(
     access.check(ctx, actor, "pending.view", "pending.list")
     out = []
     with ctx.db.session() as s:
+        blocked = _blocked_jobs(s, actor)
         q = (
             select(RecordVersion)
             .join(Record, Record.record_id == RecordVersion.record_id)
@@ -83,9 +88,25 @@ def list_pending(
                     "review_flags": json.loads(ver.review_flags_json or "[]"),
                     "findings_count": len(json.loads(ver.findings_json or "[]")),
                     "created_at": ver.created_at,
+                    "self_review_blocked": blocked(ver.job_id),
                 }  # fmt: skip
             )
     return out
+
+
+def _blocked_jobs(s: Session, actor: Actor) -> Callable[[str | None], bool]:
+    """True for a job this actor started while separation of duties is on (approve would answer 403)."""
+    sod = sod_enabled(s)
+    starters: dict[str, str | None] = {}
+
+    def blocked(job_id: str | None) -> bool:
+        if not sod or job_id is None:
+            return False
+        if job_id not in starters:
+            starters[job_id] = cfg.job_starter(s, job_id)
+        return starters[job_id] == actor.user_id
+
+    return blocked
 
 
 def _csv_line(values: list[str]) -> str:
@@ -120,6 +141,8 @@ def get_pending(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str, 
         flags, findings = json.loads(ver.review_flags_json or "[]"), json.loads(ver.findings_json or "[]")
         version, state, job_id, hold = ver.version, ver.state, ver.job_id, ver.hold_reason
         mode = review_mode(s)
+        self_blocked = _blocked_jobs(s, actor)(job_id)
+        viewed = sorted(recs.viewed(s, record_id, version, actor.user_id))
     report = row.get("report") or {}
     folder = ctx.paths.pending_root / record_id
     report_file = folder / f"{record_id}_report.txt"
@@ -155,6 +178,8 @@ def get_pending(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str, 
         "banner_text": checks.NO_REPORT_BANNER if no_report else None,
         "hold_reason": hold,
         "review_mode": mode,
+        "self_review_blocked": self_blocked,  # separation of duties: this reviewer started the job
+        "viewed_full": viewed,  # images this reviewer has opened at full size (A7-I)
         **checks.requirements(row, flags).as_dict(),
         "finding_category_prefill": None if no_report else category.suggest(text),
         "preview_url": f"{base}/preview.png",

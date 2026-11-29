@@ -1,0 +1,196 @@
+/* Review screens. Two columns at 1440 px; panels stack below 900 px (no sideways page scroll at 390 px). */
+.review-head {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.review-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--gap);
+  align-items: start;
+}
+
+.review-grid .card + .card,
+.review-main > * + *,
+.review-side > * + * {
+  margin-top: var(--gap);
+}
+
+@media (max-width: 900px) {
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.image-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  background: var(--fill);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.thumb.current {
+  border-color: var(--accent);
+}
+
+.thumb img {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+  background: #000;
+}
+
+.image-id {
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  max-width: 140px;
+}
+
+.thumb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+  max-width: 140px;
+}
+
+.image-large {
+  margin: 16px 0 0;
+}
+
+.image-large img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+  background: #000;
+}
+
+.image-large figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.report-text,
+.append-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24rem;
+  overflow-y: auto;
+  background: var(--fill);
+  padding: 12px;
+  border-radius: var(--radius);
+  margin: 8px 0 0;
+}
+
+.check-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.check-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 0;
+  align-items: start;
+}
+
+.flag {
+  margin: 0 0 8px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs [role="tab"] {
+  background: none;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 6px 12px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs [role="tab"][aria-selected="true"] {
+  border-color: var(--border);
+  background: var(--fill);
+  color: var(--heading);
+  font-weight: 600;
+}
+
+.decision {
+  margin-top: var(--gap);
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.seg.on {
+  border-color: var(--accent);
+  background: var(--fill);
+  font-weight: 600;
+}
+
+.missing {
+  color: var(--warn-fg);
+  margin: 8px 0;
+  padding-left: 1.25rem;
+}
+
+a.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.queue .chip + .chip {
+  margin-left: 4px;
+}

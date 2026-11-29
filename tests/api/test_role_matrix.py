@@ -85,6 +85,7 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("GET", f"/api/jobs/{_JOB}/exclusions.csv", {}),
     ("POST", f"/api/jobs/{_JOB}/exclusions/{'0' * 64}/verify", {"json": {"result": "confirmed"}}),
     ("GET", "/api/pending", {}),
+    ("GET", "/api/pending/options", {}),
     ("GET", f"/api/pending/{_REC}", {}),
     ("GET", f"/api/pending/{_REC}/preview.png", {}),
     ("GET", f"/api/pending/{_REC}/image/{_REC}-0001-000001.png", {}),

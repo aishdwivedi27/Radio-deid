@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import Ctx, require
 from app.auth.errors import Actor
 from app.services.records import pending
-from app.services.review import batch, decide
+from app.services.review import batch, decide, options
 
 router = APIRouter(prefix="/api/pending")
 RecordId = Annotated[str, Path(pattern=r"^S[0-9A-F]{12}$")]
@@ -52,6 +52,11 @@ def list_pending(
     job_id: str | None = None,
 ) -> list[dict[str, Any]]:
     return pending.list_pending(ctx, actor, state, job_id)
+
+
+@router.get("/options")
+def review_options(ctx: Ctx, actor: Annotated[Actor, Depends(require("pending.view"))]) -> dict[str, Any]:
+    return options.review_options(ctx, actor)
 
 
 @router.post("/approve-batch")
