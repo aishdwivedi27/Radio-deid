@@ -122,3 +122,37 @@ def test_processing_switches_are_admin_only_audited_and_used_by_jobs(staffed: St
         == 200
     )
     assert admin.get("/api/settings").json()["date_mode_locked"] is True
+
+
+def test_input_roots_hint_for_new_job(staffed: Staffed, tmp_path: Path) -> None:
+    """Phase 6 increment 2: GET /api/jobs/roots lists the approved roots and whether each is connected."""
+    _, clients = staffed
+    good = tmp_path / "approved_root"
+    good.mkdir()
+    assert (
+        clients["admin"].put("/api/settings/input-roots", json={"input_roots": [str(good)]}).status_code
+        == 200
+    )
+    for role in ("operator", "admin"):
+        r = clients[role].get("/api/jobs/roots")
+        assert r.status_code == 200, r.text
+        assert r.json() == [{"path": str(good.resolve()), "connected": True}]
+    assert clients["reviewer"].get("/api/jobs/roots").status_code == 403
+
+
+def test_custodian_and_reviewer_list_every_job(staffed: Staffed, tmp_path: Path) -> None:
+    """D-053: the Custodian and Reviewer list jobs (IDs, status, counts) to reach the skip spot-check."""
+    station, clients = staffed
+    good = tmp_path / "approved_root"
+    (good / "s1").mkdir(parents=True)
+    write_study(good / "s1", 1)
+    assert (
+        clients["admin"].put("/api/settings/input-roots", json={"input_roots": [str(good)]}).status_code
+        == 200
+    )
+    job = clients["operator"].post("/api/jobs/folder", json={"path": str(good)})
+    assert job.status_code == 202, job.text
+    custodian = station.login("custodian1")
+    for c in (custodian, clients["reviewer"], clients["admin"], clients["operator"]):
+        assert [j["job_id"] for j in c.get("/api/jobs").json()] == [job.json()["job_id"]]
+    assert clients["auditor"].get("/api/jobs").status_code == 403

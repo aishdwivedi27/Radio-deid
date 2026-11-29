@@ -75,6 +75,7 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
         {"content": b"", "headers": {"Content-Type": "multipart/form-data; boundary=x"}},
     ),
     ("GET", "/api/jobs", {}),
+    ("GET", "/api/jobs/roots", {}),
     ("GET", f"/api/jobs/{_JOB}", {}),
     ("POST", f"/api/jobs/{_JOB}/cancel", {}),
     ("GET", f"/api/jobs/{_JOB}/events", {}),

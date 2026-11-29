@@ -1,9 +1,11 @@
 """Read side of jobs: list, summary, events, folder names, reconciliation (SPEC §2, §6.4). TR-ELIG-14,
 TR-ELIG-15.
 
-Operators see their own jobs, Admins all jobs. Folder names (which can be patient names) come only from
-``secure/``: through ``folders`` for the job's owner and Admins, and with the skip list for the Custodian
-and Reviewer (``spotcheck.py``). The reconciliation CSV is for the Custodian and Reviewer.
+Operators see their own jobs, Admins all jobs. The Custodian and Reviewer list all jobs (IDs, status and
+counts) to reach each job's reconciliation and skip spot-check (D-053). Folder names (which can be patient
+names) come only from ``secure/``: through ``folders`` for the job's owner and Admins, and with the skip
+list for the Custodian and Reviewer (``spotcheck.py``). The reconciliation CSV is for the Custodian and
+Reviewer.
 """
 
 from __future__ import annotations
@@ -11,20 +13,22 @@ from __future__ import annotations
 from typing import Any
 
 from app.auth.errors import Actor, not_found
-from app.auth.permissions import ADMIN
+from app.auth.permissions import ADMIN, has_permission
 from app.services.auth import access
 from app.services.context import ServiceContext
-from app.services.jobs import events, finish, secure_files
+from app.services.jobs import events, finish, inputs, secure_files
 from app.services.jobs.create import visible_job
 from app.store.repos import jobs as jobs_repo
 
 EXCLUSIONS_VIEW = "exclusions.view"
+LIST_READERS = ("jobs.run", EXCLUSIONS_VIEW)
 
 
 def list_jobs(ctx: ServiceContext, actor: Actor) -> list[dict[str, Any]]:
-    access.check(ctx, actor, "jobs.run", "jobs.list")
+    access.check_any(ctx, actor, LIST_READERS, "jobs.list")
+    every = ADMIN in actor.roles or has_permission(actor.roles, EXCLUSIONS_VIEW)
     with ctx.db.session() as s:
-        rows = jobs_repo.list_jobs(s, None if ADMIN in actor.roles else actor.user_id)
+        rows = jobs_repo.list_jobs(s, None if every else actor.user_id)
         ids = [(j.job_id, j.source_kind, j.status, j.started_by, j.created_at, j.started_at, j.finished_at)
                for j in rows]  # fmt: skip
     out = []
@@ -45,6 +49,15 @@ def list_jobs(ctx: ServiceContext, actor: Actor) -> list[dict[str, Any]]:
             }  # fmt: skip
         )
     return out
+
+
+def input_roots(ctx: ServiceContext, actor: Actor) -> list[dict[str, Any]]:
+    """The approved input roots for the New job hint: where each one is now, or not connected (SPEC §6.5)."""
+    access.check(ctx, actor, "jobs.run", "jobs.roots")
+    return [
+        {"path": str(r.current or r.approved), "connected": r.current is not None}
+        for r in inputs.resolve_roots(ctx)
+    ]
 
 
 def get_job(ctx: ServiceContext, actor: Actor, job_id: str) -> dict[str, Any]:

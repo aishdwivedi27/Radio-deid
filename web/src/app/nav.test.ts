@@ -18,9 +18,9 @@ const labels = (role: string) => visibleNav(ROLE_PERMS[role]).map((i) => i.label
 describe("navigation by role", () => {
   it("shows each role only its screens", () => {
     expect(labels("operator")).toEqual(["Dashboard", "New job", "Jobs", "Review", "Records"]);
-    expect(labels("reviewer")).toEqual(["Dashboard", "Review", "Records", "Releases"]);
+    expect(labels("reviewer")).toEqual(["Dashboard", "Jobs", "Review", "Records", "Releases"]); // D-053
     expect(labels("auditor")).toEqual(["Dashboard", "Records", "Audit log"]);
-    expect(labels("custodian")).toEqual(["Dashboard", "Records", "Governance", "Audit log"]);
+    expect(labels("custodian")).toEqual(["Dashboard", "Jobs", "Records", "Governance", "Audit log"]);
     expect(labels("admin")).toEqual(["Dashboard", "New job", "Jobs", "Review", "Records", "Releases", "Governance", "Admin"]);
   });
 

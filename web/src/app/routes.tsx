@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
+import { JobProgressPage } from "../pages/jobs/JobProgressPage";
+import { JobsListPage } from "../pages/jobs/JobsListPage";
+import { NewJobPage } from "../pages/jobs/NewJobPage";
+import { SkipSpotCheckPage } from "../pages/jobs/SkipSpotCheckPage";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
 import { matchPath } from "./router";
 
@@ -15,10 +19,16 @@ const later = (title: string) => () => <PlaceholderPage title={title} />;
 // Screens and the roles that see them (Phase 6 plan, SPEC §2). The server checks every call again.
 export const ROUTES: RouteDef[] = [
   { pattern: "/", title: "Dashboard", render: () => <DashboardPage /> },
-  { pattern: "/jobs/new", title: "New job", anyOf: ["jobs.run"], render: later("New job") },
-  { pattern: "/jobs", title: "Jobs", anyOf: ["jobs.run"], render: later("Jobs") },
-  { pattern: "/jobs/:jobId", title: "Job progress", anyOf: ["jobs.run", "exclusions.view"], render: later("Job progress") },
-  { pattern: "/jobs/:jobId/skips", title: "Skip spot-check", anyOf: ["exclusions.view"], render: later("Skip spot-check") },
+  { pattern: "/jobs/new", title: "New job", anyOf: ["jobs.run"], render: () => <NewJobPage /> },
+  { pattern: "/jobs", title: "Jobs", anyOf: ["jobs.run", "exclusions.view"], render: () => <JobsListPage /> },
+  {
+    pattern: "/jobs/:jobId", title: "Job progress", anyOf: ["jobs.run", "exclusions.view"],
+    render: (p) => <JobProgressPage key={p.jobId} jobId={p.jobId} />,
+  },
+  {
+    pattern: "/jobs/:jobId/skips", title: "Skip spot-check", anyOf: ["exclusions.view"],
+    render: (p) => <SkipSpotCheckPage key={p.jobId} jobId={p.jobId} />,
+  },
   { pattern: "/review", title: "Review queue", anyOf: ["pending.view"], render: later("Review queue") },
   { pattern: "/review/:rid", title: "Review record", anyOf: ["pending.view"], render: later("Review record") },
   { pattern: "/records", title: "Records", anyOf: ["records.view"], render: later("Records") },

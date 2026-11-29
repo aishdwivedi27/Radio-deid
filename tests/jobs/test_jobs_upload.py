@@ -37,6 +37,8 @@ def test_sample_inbox_upload_live_worker(
     assert kinds[0] == "indexed" and kinds[-1] == "finished"
     ready = [d for k, d, _ in msgs if k == "record_ready"]
     assert len(ready) == 4 and {d["state"] for d in ready} == {"awaiting_review"}
+    assert all(isinstance(d["masked"], int) and isinstance(d["redactions"], int) for d in ready)
+    assert sum(d["redactions"] for d in ready) > 0  # sample reports carry names, IDs and dates
     assert all(ident is not None for k, _, ident in msgs if k != "progress")
     summary = _wait(live_site, job_id)
     assert summary["status"] == "finished" and summary["balanced"] is True

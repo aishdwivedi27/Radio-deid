@@ -8,7 +8,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { to: "/", label: "Dashboard" },
   { to: "/jobs/new", label: "New job", anyOf: ["jobs.run"] },
-  { to: "/jobs", label: "Jobs", anyOf: ["jobs.run"] },
+  { to: "/jobs", label: "Jobs", anyOf: ["jobs.run", "exclusions.view"] },
   { to: "/review", label: "Review", anyOf: ["pending.view"] },
   { to: "/records", label: "Records", anyOf: ["records.view"] },
   { to: "/releases", label: "Releases", anyOf: ["releases.create"] },

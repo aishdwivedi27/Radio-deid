@@ -14,7 +14,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 from app.api import sse
-from app.api.deps import Ctx, require
+from app.api.deps import Ctx, require, require_any
 from app.auth.errors import Actor
 from app.services.jobs import create, query, spotcheck, upload
 
@@ -51,8 +51,15 @@ async def start_upload(
 
 
 @router.get("")
-def list_jobs(ctx: Ctx, actor: Annotated[Actor, Depends(require("jobs.run"))]) -> list[dict[str, Any]]:
+def list_jobs(
+    ctx: Ctx, actor: Annotated[Actor, Depends(require_any(*query.LIST_READERS))]
+) -> list[dict[str, Any]]:
     return query.list_jobs(ctx, actor)
+
+
+@router.get("/roots")
+def roots(ctx: Ctx, actor: Annotated[Actor, Depends(require("jobs.run"))]) -> list[dict[str, Any]]:
+    return query.input_roots(ctx, actor)
 
 
 @router.get("/{job_id}")

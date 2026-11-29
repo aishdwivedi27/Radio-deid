@@ -95,3 +95,37 @@ export const get = <T>(path: string, query?: RequestOptions["query"]) => request
 export const post = <T>(path: string, body: unknown = {}, opts: RequestOptions = {}) =>
   request<T>("POST", path, { ...opts, body });
 export const put = <T>(path: string, body: unknown = {}) => request<T>("PUT", path, { body });
+
+// Plain-text answers (CSV downloads shown on screen).
+export async function getText(path: string): Promise<string> {
+  return (await send("GET", path)).text();
+}
+
+// Multipart upload with progress. fetch has no upload progress, so this one call uses XMLHttpRequest with
+// the same cookie session, CSRF header and error handling as send().
+export function upload<T>(path: string, form: FormData, onProgress: (sent: number, total: number) => void): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    if (csrfToken) xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+    xhr.upload.onprogress = (e) => onProgress(e.loaded, e.lengthComputable ? e.total : 0);
+    xhr.onerror = () => reject(new Error("The upload stopped. Check that the app is still running."));
+    xhr.onload = () => {
+      const body = parseBody(xhr.responseText);
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(body as T);
+      if (xhr.status === 401) expiredListeners.forEach((fn) => fn());
+      const code = typeof body.error === "string" ? body.error : `http_${xhr.status}`;
+      const message = typeof body.message === "string" ? body.message : `Upload failed (HTTP ${xhr.status}).`;
+      reject(new ApiError(xhr.status, code, message, body));
+    };
+    xhr.send(form);
+  });
+}
+
+function parseBody(text: string): Record<string, unknown> {
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}

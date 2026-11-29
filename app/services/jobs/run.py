@@ -15,6 +15,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from app.auth.errors import AppError
 from app.deid import pseudonyms as ps
@@ -197,7 +198,16 @@ def _event_for(st: JobStudy, res: IngestResult | None, total: int) -> tuple[str,
         "with_report": st.with_report,
         "review_flags": list(rec.review_flags) if rec else [],
         "findings": len(rec.findings) if rec else 0,
+        **_mask_counts(rec.record_row if rec else None),
     }
+
+
+def _mask_counts(row: dict[str, Any] | None) -> dict[str, int]:
+    """Burned-in text regions masked and report redactions: counts only, for the progress screen."""
+    row = row or {}
+    redactions = (row.get("report") or {}).get("redactions") or {}
+    masked = int(row.get("ocr_regions_masked", 0))
+    return {"masked": masked, "redactions": sum(int(n) for n in redactions.values())}
 
 
 def _one(ctx: ServiceContext, job_id: str, st: JobStudy, ix: Indexed, key: bytes, total: int) -> None:
