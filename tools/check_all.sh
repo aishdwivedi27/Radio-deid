@@ -51,6 +51,7 @@ run "synthetic markers" "$PY" tools/check_synthetic_markers.py
 run "web lint" npm --prefix web run lint
 run "web tests" npm --prefix web test
 run "web build" npm --prefix web run build
+run "web e2e (Playwright)" bash -c "cd web && npx playwright test"
 if [ "$CI_MODE" -eq 1 ]; then
   echo ""
   echo "==> trace report: skipped in CI (reads git-ignored docs)"

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { isCurrent, visibleNav } from "../../app/nav";
 import { useSession } from "../../app/session";
 import { PreApprovalBanner } from "../PreApprovalBanner";
@@ -9,6 +9,10 @@ export function AppShell({ path, children }: { path: string; children: ReactNode
   const { me, status, signOut } = useSession();
   const [open, setOpen] = useState(false);
   const items = visibleNav(me?.permissions ?? []);
+  // A new screen removes the control that had focus; start the keyboard at the main content, not the page end.
+  useEffect(() => {
+    if (document.activeElement === document.body) document.getElementById("main")?.focus({ preventScroll: true });
+  }, [path]);
   return (
     <>
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>

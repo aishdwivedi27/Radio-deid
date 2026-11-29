@@ -39,6 +39,7 @@ Invoke-Check "synthetic markers" { & $Python tools/check_synthetic_markers.py }
 Invoke-Check "web lint" { npm --prefix web run lint }
 Invoke-Check "web tests" { npm --prefix web test }
 Invoke-Check "web build" { npm --prefix web run build }
+Invoke-Check "web e2e (Playwright)" { Push-Location web; try { npx playwright test } finally { Pop-Location } }
 if ($CI) {
     Write-Host ""
     Write-Host "==> trace report: skipped in CI (reads git-ignored docs)"

@@ -38,6 +38,10 @@ jobs:
       - name: Install web dependencies
         run: npm ci --prefix web
 
+      - name: Install Playwright Chromium (end-to-end tests only; never at runtime)
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
       - name: Run all checks (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

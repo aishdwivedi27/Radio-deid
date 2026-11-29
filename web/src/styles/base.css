@@ -46,7 +46,11 @@ pre,
   font-size: 0.9em;
 }
 
-:focus-visible {
+:focus-visible,
+input:focus,
+input:focus-within,
+select:focus,
+textarea:focus {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -303,6 +307,7 @@ textarea {
 
 /* Tables: scroll inside their own box, never the page */
 .table-wrap {
+  position: relative; /* contains visually-hidden (absolute) cells, which would otherwise widen the page */
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--border);

@@ -79,3 +79,9 @@
   padding: 6px 0;
   border-bottom: 1px solid var(--border);
 }
+
+/* A field group inside a row of choices (release cohort) takes a full row of its own. */
+.role-set > .form-grid,
+.role-set > .field {
+  flex-basis: 100%;
+}

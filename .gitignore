@@ -50,3 +50,7 @@ reference/.venv/
 # Playwright MCP session artefacts (screenshots, snapshots)
 .playwright-mcp/
 *.tsbuildinfo
+
+# Playwright end-to-end runs (throwaway station, results)
+web/e2e/.run/
+web/e2e/.results/
