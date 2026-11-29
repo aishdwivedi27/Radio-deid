@@ -1,0 +1,81 @@
+/* Admin, Governance, Releases and Audit screens. */
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--gap);
+}
+
+.section-nav a {
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.section-nav a[aria-current="page"] {
+  border-color: var(--border);
+  background: var(--fill);
+  color: var(--heading);
+  font-weight: 600;
+}
+
+.role-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  border: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.role-set legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 8px 16px;
+}
+
+.form-grid .field {
+  margin: 0;
+}
+
+.section + .section,
+.card + .card {
+  margin-top: var(--gap);
+}
+
+.details {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 28rem;
+  font-size: 0.85rem;
+}
+
+.gate-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gate-list li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}

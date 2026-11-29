@@ -6,7 +6,12 @@ import { NewJobPage } from "../pages/jobs/NewJobPage";
 import { SkipSpotCheckPage } from "../pages/jobs/SkipSpotCheckPage";
 import { ReviewQueuePage } from "../pages/review/ReviewQueuePage";
 import { ReviewRecordPage } from "../pages/review/ReviewRecordPage";
-import { PlaceholderPage } from "../pages/PlaceholderPage";
+import { AdminPage } from "../pages/admin/AdminPage";
+import { AuditPage } from "../pages/audit/AuditPage";
+import { GovernancePage } from "../pages/custodian/GovernancePage";
+import { NewReleasePage } from "../pages/releases/NewReleasePage";
+import { ReleaseDetailPage } from "../pages/releases/ReleaseDetailPage";
+import { ReleasesPage } from "../pages/releases/ReleasesPage";
 import { RecordDetailPage } from "../pages/records/RecordDetailPage";
 import { RecordsPage } from "../pages/records/RecordsPage";
 import { matchPath } from "./router";
@@ -18,7 +23,7 @@ export interface RouteDef {
   render: (params: Record<string, string>) => ReactNode;
 }
 
-const later = (title: string) => () => <PlaceholderPage title={title} />;
+const GOVERNANCE = ["ethics.configure", "breaches.manage"];
 
 // Screens and the roles that see them (Phase 6 plan, SPEC §2). The server checks every call again.
 export const ROUTES: RouteDef[] = [
@@ -43,13 +48,20 @@ export const ROUTES: RouteDef[] = [
     pattern: "/records/:rid", title: "Record detail", anyOf: ["records.view"],
     render: (p) => <RecordDetailPage key={p.rid} rid={p.rid} />,
   },
-  { pattern: "/releases", title: "Releases", anyOf: ["releases.create"], render: later("Releases") },
-  { pattern: "/releases/new", title: "New release", anyOf: ["releases.create"], render: later("New release") },
-  { pattern: "/custodian", title: "Governance", anyOf: ["ethics.configure", "breaches.manage"], render: later("Governance") },
-  { pattern: "/custodian/:section", title: "Governance", anyOf: ["ethics.configure", "breaches.manage"], render: later("Governance") },
-  { pattern: "/admin", title: "Admin", anyOf: ["users.manage"], render: later("Admin") },
-  { pattern: "/admin/:section", title: "Admin", anyOf: ["users.manage"], render: later("Admin") },
-  { pattern: "/audit", title: "Audit log", anyOf: ["audit.view"], render: later("Audit log") },
+  { pattern: "/releases", title: "Releases", anyOf: ["releases.create"], render: () => <ReleasesPage /> },
+  { pattern: "/releases/new", title: "New release", anyOf: ["releases.create"], render: () => <NewReleasePage /> },
+  {
+    pattern: "/releases/:id", title: "Release", anyOf: ["releases.create"],
+    render: (p) => <ReleaseDetailPage key={p.id} id={p.id} />,
+  },
+  { pattern: "/custodian", title: "Governance", anyOf: GOVERNANCE, render: () => <GovernancePage /> },
+  {
+    pattern: "/custodian/:section", title: "Governance", anyOf: GOVERNANCE,
+    render: (p) => <GovernancePage section={p.section} />,
+  },
+  { pattern: "/admin", title: "Admin", anyOf: ["users.manage"], render: () => <AdminPage /> },
+  { pattern: "/admin/:section", title: "Admin", anyOf: ["users.manage"], render: (p) => <AdminPage section={p.section} /> },
+  { pattern: "/audit", title: "Audit log", anyOf: ["audit.view"], render: () => <AuditPage /> },
 ];
 
 export interface Resolved {

@@ -49,3 +49,4 @@ reference/.venv/
 
 # Playwright MCP session artefacts (screenshots, snapshots)
 .playwright-mcp/
+*.tsbuildinfo
