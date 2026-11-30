@@ -19,11 +19,11 @@ def _serve() -> int:
 
 
 def _doctor() -> int:
-    settings = load_settings()
-    print(f"PASS  python {sys.version_info.major}.{sys.version_info.minor}")
-    print(f"PASS  bind {settings.bind_address}:{settings.port}")
-    print("WARN  full self-check arrives in Phase 7 (SPEC §15.4)")
-    return 0
+    from pathlib import Path
+
+    from app.services.maintenance import doctor
+
+    return doctor.main(load_settings(), Path(__file__).resolve().parent.parent)
 
 
 def _reconcile() -> int:

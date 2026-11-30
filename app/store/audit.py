@@ -2,7 +2,8 @@
 
 Events are written in the caller's transaction. ``details`` holds IDs, codes and counts only, never
 identifying data (CLAUDE.md rule 2). Actions come from the closed ``EVENTS`` registry. Migration 0002 adds
-triggers that refuse UPDATE and DELETE on ``audit_events``. ``verify_chain`` reports the first broken link.
+triggers that refuse UPDATE and DELETE on ``audit_events``. ``verify_chain`` reports the first broken link;
+``check_anchor`` catches rows removed from the end (D-055).
 """
 
 from __future__ import annotations
@@ -12,11 +13,13 @@ import hashlib
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
+from app.store import audit_anchor
 from app.store.models.audit import AuditEvent
 
 GENESIS = "0" * 64
@@ -109,6 +112,7 @@ def append_event(
     )
     session.add(event)
     session.flush()
+    session.info[audit_anchor.SESSION_KEY] = (event.id, event.hash)  # advanced after commit (D-055)
     return event
 
 
@@ -135,6 +139,22 @@ def verify_chain(session: Session) -> ChainResult:
 
 def chain_ok(session: Session) -> bool:
     return verify_chain(session).ok
+
+
+def check_anchor(session: Session, anchor_path: Path) -> audit_anchor.AnchorCheck:
+    """Tail check (D-030, D-055): the anchored newest event must still be in the table with its hash."""
+    last_id = session.scalar(select(func.max(AuditEvent.id)))
+    anchor = None
+    try:
+        anchor = audit_anchor.read(anchor_path)
+    except ValueError:
+        pass
+    hash_at: dict[int, str] = {}
+    if anchor is not None:
+        row = session.get(AuditEvent, anchor[0])
+        if row is not None:
+            hash_at[row.id] = row.hash
+    return audit_anchor.check(anchor_path, last_id, hash_at)
 
 
 @dataclass(frozen=True)
