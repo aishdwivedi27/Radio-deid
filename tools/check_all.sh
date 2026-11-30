@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # Run every local check (CLAUDE.md, Git and checks). Exits non-zero if any check fails.
-# Usage (repo root):  ./tools/check_all.sh [--phase N] [--ci]
+# Usage (repo root):  ./tools/check_all.sh [--phase N] [--ci] [--release]
 #   --phase N : last phase built; the trace report fails for untested TRs of phases <= N
 #   --ci      : skip the trace report (it reads git-ignored docs that CI does not have)
+#   --release : also run the slow scale tests, bandit, pip-audit and npm audit (the audits need the internet)
 set -u
 
 PHASE=0
 CI_MODE=0
+RELEASE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --phase) PHASE="$2"; shift 2 ;;
     --ci) CI_MODE=1; shift ;;
+    --release) RELEASE=1; shift ;;
     *) echo "unknown option: $1"; exit 2 ;;
   esac
 done
@@ -52,6 +55,12 @@ run "web lint" npm --prefix web run lint
 run "web tests" npm --prefix web test
 run "web build" npm --prefix web run build
 run "web e2e (Playwright)" bash -c "cd web && npx playwright test"
+if [ "$RELEASE" -eq 1 ]; then
+  run "pytest slow (scale, kill during finalise)" "$PY" -m pytest -m slow
+  run "bandit" "$PY" -m bandit -q -c pyproject.toml -r app
+  run "pip-audit" "$PY" tools/run_pip_audit.py
+  run "npm audit (runtime deps)" npm --prefix web audit --omit=dev
+fi
 if [ "$CI_MODE" -eq 1 ]; then
   echo ""
   echo "==> trace report: skipped in CI (reads git-ignored docs)"

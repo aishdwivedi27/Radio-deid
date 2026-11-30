@@ -25,7 +25,7 @@ from app.store.repos import settings as cfg
 from app.store.repos import users as repo
 
 COMPLETED = "setup_completed_at"
-TOKEN = "setup_token_sha256"  # noqa: S105 - a settings key name, not a secret
+TOKEN = "setup_token_sha256"  # noqa: S105  # nosec B105 - a settings key name, not a secret
 SETUP_ACTOR = "setup"
 
 

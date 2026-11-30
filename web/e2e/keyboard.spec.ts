@@ -1,5 +1,5 @@
 // Keyboard-only walkthrough (Phase 6 acceptance): sign in, move through the navigation, open a record and its
-// images without a mouse; every focused control shows a visible focus ring.
+// images without a mouse; every focused control shows a visible focus ring. TR-ACC-01.
 import { expect, test, type Page } from "@playwright/test";
 import { PASSWORD, USERS } from "./helpers";
 

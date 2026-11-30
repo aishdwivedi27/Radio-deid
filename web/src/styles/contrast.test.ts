@@ -1,5 +1,5 @@
 // Contrast >= 4.5:1 (WCAG AA, Phase 6 design rules) for every text/background pair the CSS uses,
-// in the light theme and in the dark theme. Tokens are read from theme.css itself.
+// in the light theme and in the dark theme. Tokens are read from theme.css itself. TR-ACC-01.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";

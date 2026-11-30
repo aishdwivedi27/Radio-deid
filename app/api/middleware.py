@@ -6,7 +6,8 @@
   the upload either: it has no session CSRF header.
 - First-run gate: until setup is complete only health, status and setup routes answer (503 otherwise).
 - Error bodies are fixed codes and messages. Validation errors list field locations only and never echo
-  what was sent (it could be a password or a patient ID).
+  what was sent (it could be a password or a patient ID). An unexpected error answers a fixed 500 body
+  with no traceback (Phase 7 security review).
 - Security headers; API responses are never cached.
 """
 
@@ -62,6 +63,12 @@ def install(app: FastAPI, port: int) -> None:
     async def invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
         fields = sorted({".".join(str(p) for p in e.get("loc", ())[1:]) or "body" for e in exc.errors()})
         return _error(422, "invalid", "Invalid or missing fields: " + ", ".join(fields))
+
+    @app.exception_handler(Exception)
+    async def unexpected(_: Request, exc: Exception) -> JSONResponse:
+        # Fixed body: no exception text, traceback or request data reaches the browser (SPEC §7). The
+        # server log still gets the traceback, screened by the log filter (app.deid.logsafe).
+        return _error(500, "internal", "Something went wrong. The error was logged without patient data.")
 
     @app.middleware("http")
     async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:

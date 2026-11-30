@@ -92,7 +92,7 @@ def build(root: Path) -> list[Trace] | None:
     all_trs = trs_from_docx(trs_docs[-1])
     sections = spec_sections(spec)
     phases = phase_map(root / "prompts")
-    test_files = [*(root / "tests").rglob("*.py"), *(root / "web").glob("src/**/*.test.ts*")]
+    test_files = [*(root / "tests").rglob("*.py"), *(root / "web").glob("src/**/*.test.ts*"), *(root / "web").glob("e2e/*.spec.ts")]
     tests = scan(test_files, root)
     code = scan(list((root / "app").rglob("*.py")), root)
     return [
