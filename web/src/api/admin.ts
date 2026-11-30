@@ -1,5 +1,5 @@
 // Admin: users and technical settings (SPEC §2, §7). Custodian: key fingerprint, backup, rotation (CR-01).
-import { get, post, put } from "./http";
+import { get, post, put, send } from "./http";
 
 export const ROLES = ["admin", "custodian", "operator", "reviewer", "auditor"] as const;
 // The Admin assigns every role except Custodian, which only an existing Custodian grants (SPEC §2).
@@ -46,5 +46,27 @@ export const putRetention = (retention_days: number) =>
   put<{ retention_days: number }>("/api/settings/retention", { retention_days });
 
 export const getFingerprint = () => get<{ key_fingerprint: string }>("/api/key/fingerprint");
-export const backupKey = (password: string) => post<object>("/api/key/backup", { password });
+export type BackupKind = "key" | "full";
+export interface SavedBackup {
+  filename: string;
+  sha256: string;
+}
+
+// Encrypted backup (D-054): the station verifies the file before sending it; the browser saves it where the
+// Custodian chooses (the USB drive). The passphrase is never stored by the page.
+export async function downloadBackup(kind: BackupKind, password: string, passphrase: string): Promise<SavedBackup> {
+  const path = kind === "key" ? "/api/key/backup" : "/api/backup";
+  const response = await send("POST", path, { body: { password, passphrase } });
+  const match = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "");
+  const saved = { filename: match ? match[1] : "deid-backup.deidbak", sha256: response.headers.get("X-Backup-SHA256") ?? "" };
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = saved.filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return saved;
+}
 export const rotateKey = (password: string, confirm: string) => post<object>("/api/key/rotate", { password, confirm });

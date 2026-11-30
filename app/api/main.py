@@ -22,6 +22,7 @@ from app.api import middleware
 from app.api.routes import (
     admin,
     auth,
+    backup,
     dashboard,
     governance,
     jobs,
@@ -86,6 +87,7 @@ def create_app(
         setup,
         auth,
         admin,
+        backup,
         dashboard,
         governance,
         jobs,

@@ -1,17 +1,16 @@
 import { useState } from "react";
-import { backupKey, getFingerprint, rotateKey } from "../../api/admin";
+import { getFingerprint, rotateKey } from "../../api/admin";
 import { useApi } from "../../hooks/useApi";
 import { useAction } from "../../hooks/useAction";
 import { ActionNotice } from "../common/ActionNotice";
 import { ErrorNotice } from "../common/Notice";
+import { BackupSection } from "./BackupSection";
 
-// The centre's key (SPEC §7, CR-01): fingerprint, backup (password typed again) and rotation (type ROTATE and
-// the password). Both requests are audited; the station answers when the feature is not available yet.
+// The centre's key (SPEC §7, CR-01): fingerprint, key backup and station backup (encrypted downloads, D-054) and
+// rotation (type ROTATE and the password; audited, not available in this version).
 export function KeySection() {
   const fp = useApi(getFingerprint);
-  const backup = useAction();
   const rotate = useAction();
-  const [pw1, setPw1] = useState("");
   const [pw2, setPw2] = useState("");
   const [typed, setTyped] = useState("");
   return (
@@ -22,14 +21,8 @@ export function KeySection() {
         <p>Fingerprint: <span className="mono">{fp.data?.key_fingerprint ?? "…"}</span></p>
         <p className="hint">The same fingerprint is written into every record. Compare it with the one on your key backup.</p>
       </section>
-      <section className="card section" aria-labelledby="kb-h">
-        <h2 id="kb-h">Back up the key</h2>
-        <div className="field"><label htmlFor="kb-pw">Your password</label>
-          <input id="kb-pw" type="password" autoComplete="current-password" value={pw1} onChange={(e) => setPw1(e.target.value)} /></div>
-        <ActionNotice action={backup} />
-        <button type="button" className="btn" disabled={backup.busy || !pw1}
-          onClick={() => backup.run(() => backupKey(pw1), () => "Key backup done.").finally(() => setPw1(""))}>Back up key</button>
-      </section>
+      <BackupSection kind="key" />
+      <BackupSection kind="full" />
       <section className="card section" aria-labelledby="kr-h">
         <h2 id="kr-h">Rotate the key</h2>
         <p>Rotation changes every future Record ID and Patient code. Records already finalised keep theirs.</p>

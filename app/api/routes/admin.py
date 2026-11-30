@@ -182,16 +182,6 @@ def key_fingerprint(
     return {"key_fingerprint": keys.fingerprint(ctx, actor)}
 
 
-@router.post("/key/backup")
-def key_backup(
-    body: StepUp,
-    ctx: Ctx,
-    actor: Annotated[Actor, Depends(require("key.manage"))],
-) -> dict[str, Any]:
-    keys.request_backup(ctx, actor, body.password)
-    return {}
-
-
 @router.post("/key/rotate")
 def key_rotate(
     body: StepUp,

@@ -76,9 +76,29 @@ describe("Governance sections", () => {
     const btn = screen.getByRole("button", { name: "Rotate key" });
     await u.type(screen.getByLabelText("Type ROTATE to confirm"), "ROTATE");
     expect((btn as HTMLButtonElement).disabled).toBe(true);
-    await u.type(screen.getAllByLabelText("Your password")[1], "Demo-Pass-2026!");
+    await u.type(screen.getAllByLabelText("Your password").at(-1)!, "Demo-Pass-2026!");
     await u.click(btn);
     expect(await screen.findByText("Key rotation is not available yet.")).toBeTruthy();
+  });
+
+  it("offers key and station backup only with a matching 12+ character passphrase and the password", async () => {
+    stubApi("custodian", CUSTODIAN, { "/api/key/fingerprint": { key_fingerprint: "3f2a9c" } });
+    window.location.hash = "#/custodian/key";
+    app();
+    const u = userEvent.setup();
+    expect(await screen.findByRole("heading", { name: "Back up the key" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Back up the station" })).toBeTruthy();
+    const btn = screen.getByRole("button", { name: "Back up key" }) as HTMLButtonElement;
+    const [phrase] = screen.getAllByLabelText("Backup passphrase (12 or more characters)");
+    const [again] = screen.getAllByLabelText("Type the passphrase again");
+    await u.type(screen.getAllByLabelText("Your password")[0], "Demo-Pass-2026!");
+    await u.type(phrase, "Synthetic phrase 2026");
+    await u.type(again, "Synthetic phrase 2025");
+    expect(screen.getByText("The two passphrases are different.")).toBeTruthy();
+    expect(btn.disabled).toBe(true);
+    await u.clear(again);
+    await u.type(again, "Synthetic phrase 2026");
+    expect(btn.disabled).toBe(false);
   });
 });
 

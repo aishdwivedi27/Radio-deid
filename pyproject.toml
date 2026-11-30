@@ -13,6 +13,7 @@ dependencies = [
     "python-multipart>=0.0.18",  # streaming upload parser (Phase 4): writes straight into app_data/staging
     # auth (SPEC §7)
     "argon2-cffi>=23.1",  # argon2id password hashes
+    "cryptography>=44",  # backups and key backups: scrypt + AES-256-GCM (D-054)
     # de-identification core (app/deid)
     "pydicom>=3.0",
     "python-gdcm>=3.0.24",  # BSD; decodes JPEG Lossless / JPEG-LS / JPEG 2000 so compressed images can be OCR-masked

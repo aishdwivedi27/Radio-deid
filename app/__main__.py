@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 
 from app.config import ConfigError, load_settings
 
@@ -63,18 +64,35 @@ def _admin_reset(args: argparse.Namespace) -> int:
     return 0
 
 
-COMMANDS = {
+def _backup(args: argparse.Namespace) -> int:
+    from app import cli_backup
+
+    return cli_backup.backup(args)
+
+
+def _restore(args: argparse.Namespace) -> int:
+    from app import cli_backup
+
+    return cli_backup.restore(args)
+
+
+COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "serve": lambda _a: _serve(),
     "doctor": lambda _a: _doctor(),
     "reconcile": lambda _a: _reconcile(),
     "admin-reset": _admin_reset,
+    "backup": _backup,
+    "restore": _restore,
 }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app")
     parser.add_argument("command", choices=sorted(COMMANDS))
-    parser.add_argument("--username", help="admin-reset: the account to unlock")
+    parser.add_argument("--username", help="admin-reset: account to unlock; backup/restore: the Custodian")
+    parser.add_argument("--to", help="backup: the folder to save the encrypted backup in (a USB drive)")
+    parser.add_argument("--from", dest="from_file", help="restore: the .deidbak file to restore")
+    parser.add_argument("--key-only", action="store_true", help="backup: the key only (key backup USB)")
     args = parser.parse_args(argv)
     try:
         return int(COMMANDS[args.command](args))

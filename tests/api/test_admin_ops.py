@@ -46,8 +46,8 @@ def test_custodian_key_routes(staffed: tuple[Station, dict[str, TestClient]]) ->
     fp = cust.get("/api/key/fingerprint").json()["key_fingerprint"]
     assert len(fp) == 16 and _events(station, "key.viewed")
     assert cust.post("/api/key/backup", json={"password": BAD_GUESS}).json()["error"] == "reauth_invalid"
-    r = cust.post("/api/key/backup", json={"password": GOOD})
-    assert r.status_code == 501 and _events(station, "key.backup_requested")
+    r = cust.post("/api/key/backup", json={"password": GOOD})  # no passphrase: 400 (see test_backup.py)
+    assert r.status_code == 400 and not _events(station, "key.backed_up")
     r = cust.post("/api/key/rotate", json={"password": GOOD, "confirm": "rotate"})
     assert r.status_code == 400
     r = cust.post("/api/key/rotate", json={"password": GOOD, "confirm": "ROTATE"})

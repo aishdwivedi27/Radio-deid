@@ -92,8 +92,8 @@ function SetupDone({ fingerprint, onContinue }: { fingerprint: string | null; on
       ) : null}
       <Notice tone="warn">
         Back up the key now to an encrypted USB drive and lock it away. Without it, the same studies cannot get the
-        same IDs again. Key backup from the app is not available in this version yet: follow the backup steps in
-        the installation guide.
+        same IDs again. After signing in as the Custodian, open Governance, then Key, then Back up key, and save a
+        copy to each of two encrypted USB drives (installation guide C5).
       </Notice>
       <Notice tone="info">The app starts in pre-approval mode: synthetic data only until the ethics approval is recorded.</Notice>
       <button className="btn" type="button" onClick={onContinue}>

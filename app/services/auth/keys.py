@@ -1,8 +1,9 @@
 """Key actions: Custodian only (SPEC §2, §7; TR-ROLE-01). T17.
 
-Phase 3 (D-024): the fingerprint can be viewed. Backup and rotation check the role, the user's password
-typed again (CR-01) and, for rotation, the typed ``ROTATE``; they audit the request and answer "not
-available yet". The backup command and rotation arrive in Phase 7. The key itself is never returned or logged.
+The fingerprint can be viewed (D-024). Key backup is ``app.services.maintenance.backup`` (Phase 7, D-054).
+Rotation checks the role, the user's password typed again (CR-01) and the typed ``ROTATE``, audits the
+request and answers "not available" (deferred by the owner, D-054). The key itself is never returned or
+logged.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from app.services.auth import access
 from app.services.context import ServiceContext
 from app.store import audit
 
-LATER = "Key backup and rotation are available in a later release (Phase 7)."
+LATER = "Key rotation is not available in this version."
 
 
 def fingerprint(ctx: ServiceContext, actor: Actor) -> str:
@@ -24,14 +25,6 @@ def fingerprint(ctx: ServiceContext, actor: Actor) -> str:
     with ctx.db.transaction() as s:
         audit.append_event(s, "key.viewed", "key", fp, {}, actor.user_id)
     return fp
-
-
-def request_backup(ctx: ServiceContext, actor: Actor, password: str | None) -> None:
-    access.check(ctx, actor, "key.manage", "key.backup")
-    access.confirm_password(ctx, actor, password, "key.manage", "key.backup")
-    with ctx.db.transaction() as s:
-        audit.append_event(s, "key.backup_requested", "key", "-", {"outcome": "not_available"}, actor.user_id)
-    raise not_available(LATER)
 
 
 def request_rotation(ctx: ServiceContext, actor: Actor, password: str | None, confirm: str | None) -> None:

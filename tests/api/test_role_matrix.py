@@ -61,6 +61,7 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("PUT", "/api/settings/separation-of-duties", {"json": {}}),
     ("GET", "/api/key/fingerprint", {}),
     ("POST", "/api/key/backup", {"json": {}}),
+    ("POST", "/api/backup", {"json": {}}),
     ("POST", "/api/key/rotate", {"json": {}}),
     ("POST", "/api/ethics/approval", {"json": {}}),
     ("POST", "/api/lists/OPT_OUT", {"content": b"", "headers": {"Content-Type": "text/csv"}}),

@@ -24,7 +24,7 @@ from app.services.maintenance.host import HostProbe
 PACKAGES = (
     "fastapi", "uvicorn", "sqlalchemy", "alembic", "jsonschema", "filelock", "multipart", "argon2",
     "pydicom", "gdcm", "numpy", "PIL", "docx", "pypdfium2", "rapidocr_onnxruntime", "onnxruntime",
-    "presidio_analyzer", "spacy", "en_core_web_sm",
+    "presidio_analyzer", "spacy", "en_core_web_sm", "cryptography",
 )  # fmt: skip
 OCR_MODELS = (
     "ch_PP-OCRv4_det_infer.onnx",

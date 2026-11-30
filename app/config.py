@@ -6,6 +6,7 @@ Reads ``settings.toml`` (path from ``DEID_SETTINGS`` or ``./settings.toml``), th
 
 from __future__ import annotations
 
+import dataclasses
 import ipaddress
 import os
 import tomllib
@@ -32,6 +33,7 @@ class Settings:
     upload_max_file_mb: int = 4096  # one uploaded file (Phase 4 upload jobs)
     upload_max_total_gb: int = 200  # one upload job
     upload_max_files: int = 200_000
+    source: Path | None = None  # the settings.toml this came from (copied into full backups)
 
     @property
     def inbox_dir(self) -> Path:
@@ -150,4 +152,7 @@ def load_settings(path: Path | None = None, env: dict[str, str] | None = None) -
         if value:
             raw[key] = value
     raw.setdefault("data_root", str(Path("data").resolve()))
-    return build_settings(raw)
+    settings = build_settings(raw)
+    if settings_file.is_file():
+        settings = dataclasses.replace(settings, source=settings_file.resolve())
+    return settings
