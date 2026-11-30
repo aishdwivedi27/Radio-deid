@@ -72,8 +72,8 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "BLE"]
 ignore = ["S101"]  # assert is how pytest works
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S603", "S607", "S108", "S104"]
-"tools/**" = ["S603", "S607"]
+"tests/**" = ["S603", "S607", "S108", "S104", "S311"]  # S311: seeded random for reproducible test data
+"tools/**" = ["S603", "S607", "S311"]
 
 [tool.bandit]
 # B101: asserts narrow types after a checked lookup; the app never runs with -O (start scripts, doctor checks
@@ -88,5 +88,5 @@ exclude = ["^reference/", "^tests/fixtures/"]
 
 [[tool.mypy.overrides]]
 # imaging/NLP libraries without type information
-module = ["rapidocr_onnxruntime.*", "presidio_analyzer.*", "spacy.*", "docx.*", "pypdfium2.*", "jsonschema.*"]
+module = ["rapidocr_onnxruntime.*", "presidio_analyzer.*", "spacy.*", "docx.*", "pypdfium2.*", "jsonschema.*", "reportlab.*"]
 ignore_missing_imports = true
