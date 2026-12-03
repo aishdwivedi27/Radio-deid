@@ -62,6 +62,7 @@ APP_EVENTS: frozenset[str] = frozenset(
         "release_config.changed",  # SPEC §13.2/§13.3 k and OPT_OUT freshness N (Phase 5)
         "breach.paused", "breach.resumed",  # SPEC §14 Custodian pauses or resumes all releases (TR-BRCH-02)
         "backup.restored",  # SPEC §15.4 restore from a full backup (Phase 7, D-054)
+        "app.upgraded",  # SPEC §15.6 migrations run by an update (Phase 7 inc7)
     }
 )  # fmt: skip
 EVENTS: frozenset[str] = SPEC_EVENTS | APP_EVENTS

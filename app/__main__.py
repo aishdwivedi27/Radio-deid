@@ -5,26 +5,72 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
 from app.config import ConfigError, load_settings
 
+APP_DIR = Path(__file__).resolve().parent.parent
 
-def _serve() -> int:
+
+def _serve(args: argparse.Namespace) -> int:
+    """Run the web app in this process. ``--background`` (used by ``start``): no access log, since the
+    output goes to ``logs/app.log``. Migrations run first and are audited when they change the database."""
     import uvicorn
 
     from app.server import build_app
+    from app.services.maintenance import runctl
+    from app.services.maintenance.upgrade import upgrade_db
+    from app.services.startup import install_log_filter
 
     settings = load_settings()
-    uvicorn.run(build_app(settings), host=settings.bind_address, port=settings.port, log_level="info")
+    install_log_filter()
+    print(upgrade_db(settings).message(), flush=True)
+    runctl.write_pid(settings)
+    try:
+        uvicorn.run(
+            build_app(settings),
+            host=settings.bind_address,
+            port=settings.port,
+            log_level="info",
+            access_log=not args.background,
+        )
+    finally:
+        runctl.remove_pid(settings)
+    return 0
+
+
+def _start(args: argparse.Namespace) -> int:
+    """Start the app in the background and open the browser (the desktop Start shortcut)."""
+    from app.services.maintenance import runctl
+
+    result = runctl.start(load_settings(), APP_DIR, open_browser=not args.no_browser)
+    print(result.message)
+    return result.code
+
+
+def _stop() -> int:
+    """Stop the background app (the desktop Stop shortcut)."""
+    from app.services.maintenance import runctl
+
+    result = runctl.stop(load_settings())
+    print(result.message)
+    return result.code
+
+
+def _migrate() -> int:
+    """Bring the database to this release's newest migration (installer update mode, SPEC §15.3 step 6)."""
+    from app.services.maintenance.upgrade import upgrade_db
+    from app.services.startup import install_log_filter
+
+    install_log_filter()
+    print(upgrade_db(load_settings()).message())
     return 0
 
 
 def _doctor() -> int:
-    from pathlib import Path
-
     from app.services.maintenance import doctor
 
-    return doctor.main(load_settings(), Path(__file__).resolve().parent.parent)
+    return doctor.main(load_settings(), APP_DIR)
 
 
 def _reconcile() -> int:
@@ -78,8 +124,6 @@ def _restore(args: argparse.Namespace) -> int:
 
 def _demo_figures(args: argparse.Namespace) -> int:
     """Before/after PNGs from the generated sample inbox only (SPEC §11). Exit 2 when refused."""
-    from pathlib import Path
-
     from app.services.maintenance.demo_figures import make_figures
 
     if not args.input or not args.out:
@@ -95,7 +139,10 @@ def _demo_figures(args: argparse.Namespace) -> int:
 
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
-    "serve": lambda _a: _serve(),
+    "serve": _serve,
+    "start": _start,
+    "stop": lambda _a: _stop(),
+    "migrate": lambda _a: _migrate(),
     "doctor": lambda _a: _doctor(),
     "reconcile": lambda _a: _reconcile(),
     "admin-reset": _admin_reset,
@@ -113,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--from", dest="from_file", help="restore: the .deidbak file to restore")
     parser.add_argument("--input", help="demo-figures: the generated synthetic sample inbox")
     parser.add_argument("--out", help="demo-figures: folder for the PNGs (not output/ or app_data/)")
+    parser.add_argument("--background", action="store_true", help="serve: started by `start` (no access log)")
+    parser.add_argument("--no-browser", action="store_true", help="start: do not open the browser")
     parser.add_argument("--key-only", action="store_true", help="backup: the key only (key backup USB)")
     args = parser.parse_args(argv)
     try:

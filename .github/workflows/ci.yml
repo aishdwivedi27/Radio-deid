@@ -51,3 +51,47 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: ./tools/check_all.sh --ci
+
+  # T22 (macOS part): build the release for this runner's platform, install it offline with install.sh into a
+  # throwaway folder, drive the install guide's first-run steps over HTTP, then update mode and uninstall.
+  install-smoke:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build tools (hashed lock)
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes -r requirements-dev.lock
+          npm ci --prefix web
+
+      - name: Build the release (this platform only; the IT guides are not in git)
+        run: .venv/bin/python tools/build_release.py --platforms current --allow-missing-guides
+
+      - name: Install, first run, update, uninstall
+        shell: bash
+        run: |
+          set -euo pipefail
+          ST="$RUNNER_TEMP/DeidStation"; DATA="$RUNNER_TEMP/DeidData"
+          mkdir -p "$ST" "$DATA"
+          unzip -q build/DeidStation-*.zip -d "$ST/app"
+          bash "$ST/app/install/install.sh" --data-root "$DATA" --port 8799 --yes --no-shortcuts
+          bash "$ST/app/start.command" --no-browser
+          .venv/bin/python tools/install_smoke.py --port 8799 --app "$ST/app"
+          bash "$ST/app/stop.command"
+          unzip -q build/DeidStation-*.zip -d "$ST/app-new"
+          bash "$ST/app-new/install/install.sh" --update --yes
+          test -d "$ST/app-old"
+          bash "$ST/app/install/install.sh" --uninstall --yes
+          test ! -d "$ST/app" && test ! -d "$ST/venv" && test -f "$ST/settings.toml"
+          test -s "$DATA/output/records.jsonl" && test -f "$DATA/app_data/app.db"

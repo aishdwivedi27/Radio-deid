@@ -140,9 +140,24 @@ _ENV_KEYS = (
 )
 
 
+APP_ROOT = Path(__file__).resolve().parents[1]
+
+
+def default_settings_file(env: dict[str, str], app_root: Path = APP_ROOT) -> Path:
+    """``DEID_SETTINGS``, else ``settings.toml`` in the current folder, else (installed release only, marked
+    by its ``VERSION`` file) the station's ``settings.toml`` one level above the app folder (SPEC §15.2)."""
+    if env.get("DEID_SETTINGS"):
+        return Path(env["DEID_SETTINGS"])
+    here = Path("settings.toml")
+    installed = app_root.parent / "settings.toml"
+    if not here.is_file() and (app_root / "VERSION").is_file() and installed.is_file():
+        return installed
+    return here
+
+
 def load_settings(path: Path | None = None, env: dict[str, str] | None = None) -> Settings:
     env = dict(os.environ) if env is None else env
-    settings_file = path or Path(env.get("DEID_SETTINGS", "settings.toml"))
+    settings_file = path or default_settings_file(env)
     raw: dict[str, Any] = {}
     if settings_file.is_file():
         with settings_file.open("rb") as fh:
