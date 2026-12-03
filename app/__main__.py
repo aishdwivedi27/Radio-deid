@@ -76,6 +76,24 @@ def _restore(args: argparse.Namespace) -> int:
     return cli_backup.restore(args)
 
 
+def _demo_figures(args: argparse.Namespace) -> int:
+    """Before/after PNGs from the generated sample inbox only (SPEC §11). Exit 2 when refused."""
+    from pathlib import Path
+
+    from app.services.maintenance.demo_figures import make_figures
+
+    if not args.input or not args.out:
+        print("demo-figures needs --input <sample inbox> and --out <folder>", file=sys.stderr)
+        return 2
+    try:
+        settings = load_settings()
+        forbidden: tuple[Path, ...] = (settings.output_root, settings.app_data_dir)
+    except ConfigError:
+        forbidden = ()
+    result = make_figures(Path(args.input), Path(args.out), forbidden)
+    return 0 if result.ok else 2
+
+
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "serve": lambda _a: _serve(),
     "doctor": lambda _a: _doctor(),
@@ -83,6 +101,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "admin-reset": _admin_reset,
     "backup": _backup,
     "restore": _restore,
+    "demo-figures": _demo_figures,
 }
 
 
@@ -92,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--username", help="admin-reset: account to unlock; backup/restore: the Custodian")
     parser.add_argument("--to", help="backup: the folder to save the encrypted backup in (a USB drive)")
     parser.add_argument("--from", dest="from_file", help="restore: the .deidbak file to restore")
+    parser.add_argument("--input", help="demo-figures: the generated synthetic sample inbox")
+    parser.add_argument("--out", help="demo-figures: folder for the PNGs (not output/ or app_data/)")
     parser.add_argument("--key-only", action="store_true", help="backup: the key only (key backup USB)")
     args = parser.parse_args(argv)
     try:
