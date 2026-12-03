@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Data dictionary for AI buyers: every released JSON/CSV column (Phase 7, SPEC §5.2, §13.4-13.5).
+
+``--check`` compares ``tools/data_dictionary_terms.py`` with the code's CSV column lists and the JSON
+schemas in ``docs/schemas`` and exits 1 on any difference. ``--out <file>`` writes the Markdown dictionary
+(``docs/DATA_DICTIONARY.md``, kept locally). Nothing here reads a git-ignored file.
+
+Usage: python tools/data_dictionary.py --check
+       python tools/data_dictionary.py --out docs/DATA_DICTIONARY.md
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.deid.record.columns import IMAGE_COLUMNS, RECORD_COLUMNS, WITHDRAWAL_COLUMNS  # noqa: E402
+from app.deid.release.catalogue import COLUMNS as CATALOGUE_COLUMNS  # noqa: E402
+from tools import data_dictionary_terms as terms  # noqa: E402
+
+SCHEMAS = ROOT / "docs" / "schemas"
+EXAMPLES = ROOT / "docs" / "examples"
+
+# name, terms, CSV columns from the code (None = JSON only), schema file (None = CSV only), title
+DATASETS: list[tuple[str, list[terms.Field], tuple[str, ...] | None, str | None, str]] = [
+    ("records", terms.RECORDS, RECORD_COLUMNS, "record.schema.json",
+     "`records.jsonl` / `records.csv` (also `record.json` in each record folder): "
+     "one row per record version"),
+    ("images", terms.IMAGES, IMAGE_COLUMNS, "image.schema.json",
+     "`images.jsonl` / `images.csv`: one row per released DICOM file"),
+    ("withdrawals", terms.WITHDRAWALS, WITHDRAWAL_COLUMNS, "withdrawal.schema.json",
+     "`withdrawals.jsonl` / `withdrawals.csv`: one row per withdrawn record"),
+    ("catalogue", terms.CATALOGUE, CATALOGUE_COLUMNS, None,
+     "`catalogue.csv` (catalogue export): aggregate counts only, no record-level data"),
+    ("manifest", terms.MANIFEST, None, "manifest.schema.json",
+     "`manifest.json` in every release, re-identification sample and catalogue package"),
+]  # fmt: skip
+
+
+def schema_leaves(schema: dict[str, Any], prefix: str = "") -> list[str]:
+    """Dotted leaf paths: nested objects with properties are opened, list items get ``[]``."""
+    out: list[str] = []
+    for name, spec in schema.get("properties", {}).items():
+        path = prefix + name
+        kinds = spec.get("type")
+        kinds = kinds if isinstance(kinds, list) else [kinds]
+        items = spec.get("items") if isinstance(spec.get("items"), dict) else {}
+        if "object" in kinds and spec.get("properties"):
+            out += schema_leaves(spec, path + ".")
+        elif "array" in kinds and items.get("properties"):
+            out += schema_leaves(items, path + "[].")
+        else:
+            out.append(path)
+    return out
+
+
+def problems() -> list[str]:
+    found: list[str] = []
+    for name, fields, columns, schema_file, _title in DATASETS:
+        if columns is not None:
+            listed = tuple(fl.csv for fl in fields if fl.csv)
+            if listed != columns:
+                found.append(f"{name}: CSV columns differ from the code: {_diff(listed, columns)}")
+        if schema_file is not None:
+            schema = json.loads((SCHEMAS / schema_file).read_text(encoding="utf-8"))
+            leaves = schema_leaves(schema)
+            listed_json = [p for fl in fields for p in fl.json]
+            if sorted(listed_json) != sorted(leaves):
+                found.append(f"{name}: JSON fields differ from {schema_file}: {_diff(listed_json, leaves)}")
+        found += [
+            f"{name}: {fl.csv or fl.json} has no meaning or type"
+            for fl in fields
+            if not (fl.meaning and fl.type)
+        ]
+        examples = _examples(name)
+        found += [
+            f"{name}: {fl.csv or fl.json} has no example" for fl in fields if not _example(fl, examples)
+        ]
+    return found
+
+
+def _diff(listed: Any, expected: Any) -> str:
+    extra = [x for x in listed if x not in expected]
+    missing = [x for x in expected if x not in listed]
+    return f"missing {missing}, extra {extra}" if missing or extra else "order differs"
+
+
+def _examples(name: str) -> dict[str, str]:
+    """First data row of the committed example CSV, if there is one."""
+    path = EXAMPLES / f"{name}.csv"
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8", newline="") as fh:
+        return next(csv.DictReader(fh), {}) or {}
+
+
+def _example(fl: terms.Field, examples: dict[str, str]) -> str:
+    if fl.example:
+        return fl.example
+    value = examples.get(fl.csv or "")
+    if value is None:
+        return ""
+    return value if value != "" else "(empty)"
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def render() -> str:
+    lines = [
+        "# Data dictionary",
+        "",
+        "Every column of the files a licensee receives. Generated by `tools/data_dictionary.py` from the "
+        "code's column lists and `docs/schemas/`; do not edit by hand.",
+        "",
+        "**General rules (SPEC §5.2).** The data is **pseudonymised, not anonymised**: the centre keeps the "
+        "key that made the IDs. CSV files are UTF-8 with a header row and a fixed column order; new columns "
+        "are only ever added at the end, with a `pipeline_version` bump. In CSV, lists are joined with `|`, "
+        "maps are written `KEY:n|KEY:n`, booleans are `true`/`false`, and empty means not recorded. JSONL "
+        "holds one JSON object per line. Dates and times are ISO 8601. Study dates are shifted per patient "
+        "(`date_mode = shift`), so intervals are true but calendar dates are not. Rows are appended only: a "
+        "changed study appears as a new `record_version`, and withdrawn records are listed in "
+        "`withdrawals` (they are not deleted from earlier files a licensee already holds).",
+        "",
+        "Examples are invented.",
+    ]
+    for name, fields, columns, _schema, title in DATASETS:
+        examples = _examples(name)
+        lines += ["", f"## {name}", "", title + ".", ""]
+        if columns is not None and name != "catalogue":
+            lines += [
+                "| # | CSV column | JSON field | Type | Example | Meaning |",
+                "|---|---|---|---|---|---|",
+            ]
+        elif columns is not None:
+            lines += ["| # | CSV column | Type | Example | Meaning |", "|---|---|---|---|---|"]
+        else:
+            lines += ["| # | JSON field | Type | Example | Meaning |", "|---|---|---|---|---|"]
+        for i, fl in enumerate(fields, 1):
+            json_cell = ", ".join(f"`{p}`" for p in fl.json) or "(CSV only)"
+            ex = f"`{_cell(_example(fl, examples))}`"
+            head = [str(i)]
+            if columns is not None:
+                head.append(f"`{fl.csv}`")
+            if columns is None or name != "catalogue":
+                head.append(json_cell)
+            lines.append("| " + " | ".join([*head, _cell(fl.type), ex, _cell(fl.meaning)]) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="compare the terms with the code and schemas")
+    parser.add_argument("--out", help="write the Markdown dictionary to this file")
+    args = parser.parse_args(argv)
+    if not args.check and not args.out:
+        parser.error("give --check and/or --out")
+    issues = problems()
+    for issue in issues:
+        print("FAIL", issue)
+    if issues:
+        return 1
+    if args.out:
+        Path(args.out).write_text(render(), encoding="utf-8", newline="\n")
+        print(f"wrote {args.out}")
+    if args.check:
+        print("data dictionary: every column described")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
