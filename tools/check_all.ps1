@@ -43,7 +43,7 @@ Invoke-Check "web tests" { npm --prefix web test }
 Invoke-Check "web build" { npm --prefix web run build }
 Invoke-Check "web e2e (Playwright)" { Push-Location web; try { npx playwright test } finally { Pop-Location } }
 if ($Release) {
-    Invoke-Check "pytest slow (scale, kill during finalise)" { & $Python -m pytest -m slow }
+    Invoke-Check "pytest slow (scale, kill during finalise, SPEC 8 timings)" { & $Python -m pytest -m slow }
     Invoke-Check "bandit" { & $Python -m bandit -q -c pyproject.toml -r app }
     Invoke-Check "pip-audit" { & $Python tools/run_pip_audit.py }
     Invoke-Check "npm audit (runtime deps)" { npm --prefix web audit --omit=dev }

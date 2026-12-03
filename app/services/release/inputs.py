@@ -155,7 +155,7 @@ def licensee_facts(s: Session, licensee_id: str) -> gate.LicenseeFacts:
     )
 
 
-def _qa_ok(ctx: ServiceContext, row: dict[str, Any]) -> bool:
+def _qa_ok(ctx: ServiceContext, row: dict[str, Any], c7: dict[str, str]) -> bool:
     qa = row.get("qa") or {}
     passed = all(v in OK for v in (qa.get("auto_checks") or {}).values())
     passed = passed and all(v in OK for v in (qa.get("consistency_checks") or {}).values())
@@ -164,7 +164,7 @@ def _qa_ok(ctx: ServiceContext, row: dict[str, Any]) -> bool:
     with ctx.db.session() as s:
         images = [json.loads(i.row_json) for i in recs.finalised_images(s, row["record_id"])]
     latest = detail.image_rows(images, row)
-    return bool(detail.badge(ctx, row, latest)["status"] == "green")  # C1-C8 re-run on the folder now
+    return bool(detail.badge(ctx, row, latest, c7)["status"] == "green")  # C1-C8 re-run on the folder now
 
 
 def gate_input(
@@ -201,5 +201,8 @@ def gate_input(
 
 
 def qa_failed(ctx: ServiceContext, rows: list[dict[str, Any]]) -> int:
-    """G10: QA and review recorded as passed, and C1-C8 re-run on each output folder now."""
-    return sum(1 for r in rows if not _qa_ok(ctx, r))
+    """G10: QA and review recorded as passed, and C1-C8 re-run on each output folder now. The C7 index is
+    read once for the whole set (per record it made the gate grow with the square of the record count)."""
+    with ctx.db.session() as s:
+        c7 = recs.c7_index(s)
+    return sum(1 for r in rows if not _qa_ok(ctx, r, c7))

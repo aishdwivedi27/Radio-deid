@@ -56,7 +56,7 @@ run "web tests" npm --prefix web test
 run "web build" npm --prefix web run build
 run "web e2e (Playwright)" bash -c "cd web && npx playwright test"
 if [ "$RELEASE" -eq 1 ]; then
-  run "pytest slow (scale, kill during finalise)" "$PY" -m pytest -m slow
+  run "pytest slow (scale, kill during finalise, SPEC 8 timings)" "$PY" -m pytest -m slow
   run "bandit" "$PY" -m bandit -q -c pyproject.toml -r app
   run "pip-audit" "$PY" tools/run_pip_audit.py
   run "npm audit (runtime deps)" npm --prefix web audit --omit=dev

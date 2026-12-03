@@ -41,7 +41,11 @@ def image_rows(images: list[dict[str, Any]], row: dict[str, Any]) -> list[dict[s
 
 
 def _findings(
-    ctx: ServiceContext, folder: Path, row: dict[str, Any], images: list[dict[str, Any]]
+    ctx: ServiceContext,
+    folder: Path,
+    row: dict[str, Any],
+    images: list[dict[str, Any]],
+    c7: dict[str, str] | None = None,
 ) -> list[Finding]:
     rid = row["record_id"]
     if not folder.is_dir():
@@ -49,14 +53,21 @@ def _findings(
     with ctx.db.session() as s:
         record = recs.get_record(s, rid)
         study_key = record.study_key if record else ""
-        index = recs.c7_index(s)
+        index = recs.c7_index(s) if c7 is None else c7
     rec = PendingRecord("awaiting_review", rid, row["patient_code"], study_key, folder, row, images)
     return check_consistency(folder, rec, index)
 
 
-def badge(ctx: ServiceContext, row: dict[str, Any], images: list[dict[str, Any]]) -> dict[str, Any]:
+def badge(
+    ctx: ServiceContext,
+    row: dict[str, Any],
+    images: list[dict[str, Any]],
+    c7: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """C1-C8 re-run on the record folder now. ``c7``: the C7 index, when the caller checks many records
+    (it reads every finalised record and image, so build it once per batch, not once per record)."""
     folder = ctx.paths.records_dir / row["record_id"]
-    findings = _findings(ctx, folder, row, images)
+    findings = _findings(ctx, folder, row, images, c7)
     checks = status(findings, bool(row["report"]["present"]))
     for f in findings:  # a finding outside the listed checks (e.g. C4 with no report) still counts
         checks[f.check] = "fail"

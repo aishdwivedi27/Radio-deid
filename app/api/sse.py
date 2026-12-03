@@ -1,7 +1,7 @@
 """Server-Sent Events for job progress (SPEC §8: progress at least every 2 s). TR-PERF-01.
 
 Events are read from the DB (``services.jobs.query``), so a reconnecting browser replays from
-``Last-Event-ID`` and a restart loses nothing. When nothing new happens for 2 s a ``progress`` snapshot is
+``Last-Event-ID`` and a restart loses nothing. When nothing new happens for 1.5 s a ``progress`` snapshot is
 sent (no id, so replay is unaffected). The stream ends after ``finished``, ``cancelled`` or ``error``.
 """
 
@@ -20,7 +20,10 @@ from app.services.jobs import query
 from app.services.jobs.events import END
 
 POLL_S = 0.5
-HEARTBEAT_S = 2.0
+# The poll sleep is cut short when the heartbeat is due, so the longest gap between messages is
+# HEARTBEAT_S plus two DB reads: 1.5 s keeps it under the SPEC §8 limit of 2 s. (Before Phase 7 the
+# heartbeat was 2.0 s, checked only once per 0.5 s poll: gaps of up to 2.5 s.)
+HEARTBEAT_S = 1.5
 
 
 def message(type_: str, data: dict[str, Any], seq: int | None = None) -> str:
@@ -44,4 +47,5 @@ async def stream(ctx: ServiceContext, job_id: str, last_seq: int) -> AsyncIterat
             snapshot = await run_in_threadpool(query.progress, ctx, job_id)
             yield message("progress", snapshot)
             quiet_since = now
-        await asyncio.sleep(POLL_S)
+        due = HEARTBEAT_S - (time.monotonic() - quiet_since)
+        await asyncio.sleep(min(POLL_S, max(due, 0.0)))  # wake when the heartbeat is due, not a poll later
