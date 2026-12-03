@@ -1,5 +1,5 @@
-"""Finalised Records list, record detail, preview and downloads (SPEC §5.1, §5.4). TR-REV-01, TR-WDR-03,
-TR-QA-02, TR-REL-NF-01.
+"""Finalised Records list, record detail, preview, downloads and defect withdrawal (SPEC §5.1, §5.4).
+TR-REV-01, TR-WDR-03, TR-QA-02, TR-REL-NF-01.
 
 Every role may read (``records.view``). Only de-identified output is served: rows, the redacted report,
 ``record.json``, the preview PNG and the four append-only files as written.
@@ -12,10 +12,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query
 from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel, Field
 
 from app.api.deps import Ctx, require
 from app.auth.errors import Actor
-from app.services.records import browse, detail, downloads, facets
+from app.services.records import browse, detail, downloads, facets, withdraw_defect
 from app.services.records.query import RecordFilters
 
 router = APIRouter(prefix="/api")
@@ -53,6 +54,22 @@ def record_filters(ctx: Ctx, actor: View) -> dict[str, Any]:
 @router.get("/records/{record_id}")
 def get_record(record_id: RecordId, ctx: Ctx, actor: View) -> dict[str, Any]:
     return detail.record_detail(ctx, actor, record_id)
+
+
+class DefectWithdrawal(BaseModel):
+    breach_id: int = Field(ge=1)
+    password: str  # the Custodian's own password, typed again (CR-01)
+
+
+@router.post("/records/{record_id}/withdraw")
+def withdraw(
+    record_id: RecordId,
+    body: DefectWithdrawal,
+    ctx: Ctx,
+    actor: Annotated[Actor, Depends(require("records.withdraw"))],
+) -> dict[str, Any]:
+    """Custodian: withdraw a finalised record for a de-identification defect, under an open breach (D-061)."""
+    return withdraw_defect.withdraw_for_defect(ctx, actor, record_id, body.breach_id, body.password)
 
 
 @router.get("/records/{record_id}/preview.png")

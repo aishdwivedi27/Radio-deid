@@ -99,6 +99,39 @@ describe("Record detail", () => {
     expect(screen.getByLabelText("Redacted report text").textContent).toContain(`Record ID: ${RID}`);
     expect(screen.getByText(/v2/, { selector: "strong" })).toBeTruthy();
     expect(screen.getByText(/Consistent: C1–C8 pass/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Withdraw for a de-identification defect/ })).toBeNull();
+  });
+
+  it("lets the Custodian withdraw a record for a defect, only under an open breach (D-061)", async () => {
+    const posts: [string, unknown][] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const path = url.split("?")[0];
+      if (path === "/api/status") return json(200, { setup_required: false, setup_step: "done", preapproval: false, banner: null });
+      if (path === "/api/auth/me") return json(200, { user_id: "u2", username: "custodian1", roles: ["custodian"], stage: "active", csrf_token: "c1", permissions: ["records.view", "records.withdraw", "breaches.manage"] });
+      if (path === "/api/records/filters") return json(200, FACETS);
+      if (path === `/api/records/${RID}`) return json(200, one);
+      if (path === "/api/breaches") return json(200, { releases_paused: false, items: [
+        { id: 3, state: "open" }, { id: 2, state: "closed" }] });
+      if (path === `/api/records/${RID}/withdraw` && init?.method === "POST") {
+        posts.push([path, JSON.parse(String(init.body))]);
+        return json(200, { record_id: RID, status: "withdrawn", reason: "DEFECT", breach: "BR-3", rows_appended: 2 });
+      }
+      return json(404, { error: "not_found", message: path });
+    }));
+    const user = userEvent.setup();
+    window.location.hash = `#/records/${RID}`;
+    app();
+    await screen.findByRole("heading", { name: /Withdraw for a de-identification defect/ });
+    const button = screen.getByRole("button", { name: "Withdraw record" }) as HTMLButtonElement;
+    const select = await screen.findByLabelText("Breach");
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose…", "BR-3"]);
+    await user.selectOptions(select, "3");
+    await user.type(screen.getByLabelText("Your password"), "Synthetic-Pass-1!");
+    expect(button.disabled).toBe(true);
+    await user.click(screen.getByLabelText(/withdrawn for good/));
+    await user.click(button);
+    await screen.findByText(/Withdrawn under BR-3/);
+    expect(posts).toEqual([[`/api/records/${RID}/withdraw`, { breach_id: 3, password: "Synthetic-Pass-1!" }]]);
   });
 
   it("shows a red badge with the findings", async () => {

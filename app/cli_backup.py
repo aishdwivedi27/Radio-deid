@@ -3,7 +3,8 @@
 Run on the station by the Custodian. Passwords and the passphrase are read without echo; nothing secret
 is printed. ``backup --to <folder>`` writes ``deid-backup-<time>.deidbak`` (``--key-only``:
 ``deid-key-<fingerprint>.deidbak``), reads it back and verifies it. ``restore --from <file>`` needs the app
-stopped; the files it replaces are kept in ``app_data/pre_restore_<time>/``.
+stopped; the files it replaces are kept in ``app_data/pre_restore_<time>/``. ``restore --key-only`` puts
+the key back from a key backup onto a station that has none (``key_restore``).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from app.auth.errors import AppError
 from app.config import load_settings
 from app.services.context import ServiceContext
 from app.services.maintenance import backup as svc
+from app.services.maintenance import key_restore
 from app.services.maintenance.host import HostProbe
 from app.services.startup import install_log_filter
 from app.store import backup as bk
@@ -76,6 +78,8 @@ def restore(args: argparse.Namespace) -> int:
     if not HostProbe().port_free(settings.port):
         return _err("Stop the app first (Stop De-identification Station), then run restore again.")
     install_log_filter()
+    if args.key_only:
+        return _restore_key(settings.app_data_dir, source)
     passphrase = getpass.getpass("Backup passphrase: ")
     username = args.username or input("Custodian user name (as in the backup): ")
     password = getpass.getpass("Custodian password (as in the backup): ")
@@ -87,5 +91,25 @@ def restore(args: argparse.Namespace) -> int:
     if done.previous_fingerprint and done.previous_fingerprint != done.key_fingerprint:
         change = f"{done.previous_fingerprint} -> {done.key_fingerprint}"
         print(f"Key fingerprint changed: {change}. Check the key register.")
+    print("Run 'python -m app doctor', then start the app.")
+    return 0
+
+
+def _restore_key(app_data_dir: Path, source: Path) -> int:
+    """``restore --from <key backup> --key-only``: only onto a station without a key (D-062)."""
+    if (app_data_dir / bk.KEY_NAME).exists():
+        return _err("This station already has a key. Nothing was changed.")
+    passphrase = getpass.getpass("Key backup passphrase: ")
+    username = password = None
+    if key_restore.needs_custodian(app_data_dir):
+        username = input("Custodian user name (on this station): ")
+        password = getpass.getpass("Custodian password: ")
+    try:
+        done = key_restore.restore_key(app_data_dir, source.read_bytes(), passphrase, username, password)
+    except (AppError, bk.BackupError) as exc:
+        return _err(getattr(exc, "message", str(exc)))
+    print(f"Key restored. Fingerprint {done.key_fingerprint}: check it against the key register.")
+    if not done.audited:
+        print("First-run setup will use this key instead of making a new one.")
     print("Run 'python -m app doctor', then start the app.")
     return 0

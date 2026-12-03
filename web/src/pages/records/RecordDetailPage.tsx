@@ -1,9 +1,11 @@
+import { useSession } from "../../app/session";
 import { getRecord, getRecordFacets, imageUrl, type RecordDetail } from "../../api/records";
 import type { PendingImage } from "../../api/review";
 import { ErrorNotice, Notice } from "../../components/common/Notice";
 import { StatusChip } from "../../components/common/StatusChip";
 import { BadgePanel, TextPanel, VersionsTimeline } from "../../components/records/DetailPanels";
 import "../../components/records/records.css";
+import { WithdrawDefectPanel } from "../../components/records/WithdrawDefectPanel";
 import { ImageStrip } from "../../components/review/ImageStrip";
 import "../../components/review/review.css";
 import { useApi } from "../../hooks/useApi";
@@ -21,6 +23,7 @@ export function stripImages(d: RecordDetail): PendingImage[] {
 // Record detail (SPEC §5.4): versions, images labelled with image_id, redacted report, record.json, the image
 // rows and the live consistency badge. A withdrawn record shows its rows only; its files are gone.
 export function RecordDetailPage({ rid }: { rid: string }) {
+  const { can } = useSession();
   const detail = useApi(() => getRecord(rid), [rid]);
   const facets = useApi(getRecordFacets);
   const back = <a href="#/records">← Records</a>;
@@ -60,6 +63,9 @@ export function RecordDetailPage({ rid }: { rid: string }) {
           {d.state !== "withdrawn" ? (
             <TextPanel id="report" title="Report" label="Redacted report text"
               text={d.report_text ?? "No report — this record is images only."} />
+          ) : null}
+          {d.state === "finalised" && can("records.withdraw") ? (
+            <WithdrawDefectPanel rid={d.record_id} onDone={detail.reload} />
           ) : null}
         </div>
       </div>

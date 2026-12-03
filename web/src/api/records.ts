@@ -1,5 +1,5 @@
 // Finalised records, record detail, filter choices and downloads (SPEC §5.1, §5.4). Every role may read.
-import { buildUrl, get } from "./http";
+import { buildUrl, get, post } from "./http";
 
 export interface RecordItem {
   record_id: string;
@@ -89,3 +89,14 @@ export const previewUrl = (rid: string) => `/api/records/${rid}/preview.png`;
 export const imageUrl = (rid: string, imageId: string, full = false) =>
   buildUrl(`/api/records/${rid}/image/${imageId}.png`, { full: full || undefined });
 export const downloadUrl = (kind: DownloadKind, fmt: DownloadFormat) => `/api/downloads/${kind}.${fmt}`;
+
+export interface DefectWithdrawal {
+  record_id: string;
+  status: "withdrawn";
+  reason: "DEFECT";
+  breach: string;
+  rows_appended: number;
+}
+// Custodian only, under an open breach, password typed again (INCIDENT_RUNBOOK Step 4; D-061).
+export const withdrawForDefect = (rid: string, breach_id: number, password: string) =>
+  post<DefectWithdrawal>(`/api/records/${rid}/withdraw`, { breach_id, password });

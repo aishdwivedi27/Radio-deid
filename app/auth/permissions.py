@@ -36,6 +36,8 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "records.review": frozenset({ADMIN, REVIEWER}),
     # Create a release or re-identification sample (gate-enforced)
     "releases.create": frozenset({ADMIN, REVIEWER}),
+    # Withdraw a finalised record for a de-identification defect, under an open breach (D-061)
+    "records.withdraw": frozenset({CUSTODIAN}),
     # Breach log
     "breaches.manage": frozenset({ADMIN, CUSTODIAN}),
     # Records list, record detail, download JSON/CSV

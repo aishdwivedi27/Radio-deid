@@ -162,7 +162,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", help="demo-figures: folder for the PNGs (not output/ or app_data/)")
     parser.add_argument("--background", action="store_true", help="serve: started by `start` (no access log)")
     parser.add_argument("--no-browser", action="store_true", help="start: do not open the browser")
-    parser.add_argument("--key-only", action="store_true", help="backup: the key only (key backup USB)")
+    parser.add_argument(
+        "--key-only",
+        action="store_true",
+        help="backup: the key only (key backup USB); restore: put the key back from a key backup",
+    )
     args = parser.parse_args(argv)
     try:
         return int(COMMANDS[args.command](args))

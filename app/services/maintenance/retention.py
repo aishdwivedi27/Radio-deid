@@ -20,6 +20,7 @@ from app.services.auth import access
 from app.services.context import ServiceContext, now_iso
 from app.store import audit
 from app.store.models.governance import Withdrawal
+from app.store.models.release import Breach
 from app.store.repos import records as recs
 from app.store.repos import settings as cfg
 
@@ -53,6 +54,11 @@ def set_retention_days(ctx: ServiceContext, actor: Actor, days: int) -> int:
     return days
 
 
+def _breach_open(s: Any, breach_id: int) -> bool:
+    breach = s.get(Breach, breach_id)
+    return breach is not None and breach.closed_at is None
+
+
 def purge(ctx: ServiceContext, now: dt.datetime | None = None) -> dict[str, Any]:
     now = now or dt.datetime.now().astimezone()
     days = retention_days(ctx)
@@ -67,6 +73,8 @@ def purge(ctx: ServiceContext, now: dt.datetime | None = None) -> dict[str, Any]
                 shutil.rmtree(folder)
                 rejected.append(f"{ver.record_id}/v{ver.version}")
         for w in s.scalars(select(Withdrawal)):
+            if w.breach_id is not None and _breach_open(s, w.breach_id):
+                continue  # DEFECT: evidence kept until its breach is closed (D-061)
             when = _parse(w.withdrawn_at)
             folder = ctx.paths.withdrawn_dir / w.record_id
             if when is not None and when < cutoff and folder.is_dir():

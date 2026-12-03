@@ -28,6 +28,7 @@ SPEC_TABLE: dict[str, set[str]] = {
     "pending.view": {ADM, OPS, REV},  # See pending records (de-identified previews only)
     "records.review": {ADM, REV},  # Approve / reject / exclude (ethics) a record (* separation of duties)
     "releases.create": {ADM, REV},  # Create a release or re-identification sample (gate-enforced)
+    "records.withdraw": {CUS},  # Withdraw a record for a de-identification defect (D-061)
     "breaches.manage": {ADM, CUS},  # Breach log
     "records.view": {ADM, CUS, OPS, REV, AUD},  # Records list, record detail, download JSON/CSV
     "audit.view": {CUS, AUD},  # Audit log view/export; EC annual report export
@@ -103,6 +104,8 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("GET", f"/api/records/{_REC}/preview.png", {}),
     ("GET", "/api/records/filters", {}),
     ("GET", f"/api/records/{_REC}/image/{_REC}-0001-000001.png", {}),
+    # Phase 7 increment 9: defect withdrawal (Custodian; missing breach → 422, nothing changes)
+    ("POST", f"/api/records/{_REC}/withdraw", {"json": {"breach_id": 999999, "password": "x"}}),
     *(
         ("GET", f"/api/downloads/{kind}.{fmt}", {})
         for kind in ("records", "images", "withdrawals")

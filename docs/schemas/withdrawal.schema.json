@@ -4,12 +4,66 @@
   "title": "Withdrawn record (one line per record in withdrawals.jsonl; SPEC §5.2, §13.1)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["record_id", "patient_code", "reason", "list_version", "withdrawn_at"],
+  "required": [
+    "record_id",
+    "patient_code",
+    "reason",
+    "list_version",
+    "withdrawn_at"
+  ],
   "properties": {
-    "record_id": {"type": "string", "pattern": "^S[0-9A-F]{12}$"},
-    "patient_code": {"type": "string", "pattern": "^P[0-9A-F]{12}$"},
-    "reason": {"enum": ["OPT_OUT", "STAFF_VIP"]},
-    "list_version": {"type": "integer", "minimum": 1},
-    "withdrawn_at": {"type": "string", "format": "date-time"}
-  }
+    "record_id": {
+      "type": "string",
+      "pattern": "^S[0-9A-F]{12}$"
+    },
+    "patient_code": {
+      "type": "string",
+      "pattern": "^P[0-9A-F]{12}$"
+    },
+    "reason": {
+      "enum": [
+        "OPT_OUT",
+        "STAFF_VIP",
+        "DEFECT"
+      ],
+      "description": "OPT_OUT / STAFF_VIP from an imported patient list; DEFECT = withdrawn by the Custodian under a breach for a de-identification defect (D-061)"
+    },
+    "list_version": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "description": "patient list version that caused the withdrawal; null for DEFECT"
+    },
+    "withdrawn_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "DEFECT"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "list_version": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "list_version": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  ]
 }

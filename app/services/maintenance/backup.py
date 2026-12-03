@@ -167,7 +167,7 @@ def restore(app_data_dir: Path, blob: bytes, passphrase: str, username: str, pas
     """Replace the station's database, key and anchor with the backup's. The app must be stopped."""
     contents = bk.open_backup(blob, passphrase)
     if contents.manifest.get("kind") != "full":
-        raise AppError(422, "not_full_backup", "This is a key backup; restore needs a full backup.")
+        raise AppError(422, "not_full_backup", "This is a key backup: run restore with --key-only.")
     members = contents.members
     app_data_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=app_data_dir) as tmp:

@@ -103,8 +103,8 @@ IMAGES: list[Field] = [
 WITHDRAWALS: list[Field] = [
     f("record_id", "record_id", "string", "Withdrawn record (all its versions).", "S7DB2DCB7C0A0"),
     f("patient_code", "patient_code", "string", "Patient whose records were withdrawn.", "P3F9A1C07B2E4"),
-    f("reason", "reason", "`OPT_OUT` | `STAFF_VIP`", "Why: the patient opted out, or is on the centre's staff/VIP list.", "OPT_OUT"),
-    f("list_version", "list_version", "integer ≥ 1", "Version of the imported patient list that caused it.", "3"),
+    f("reason", "reason", "`OPT_OUT` | `STAFF_VIP` | `DEFECT`", "Why: the patient opted out, is on the centre's staff/VIP list, or (`DEFECT`) the record was withdrawn by the centre for a de-identification defect. Delete withdrawn records as your licence requires.", "OPT_OUT"),
+    f("list_version", "list_version", "integer ≥ 1 or empty", "Version of the imported patient list that caused it; empty for `DEFECT`.", "3"),
     f("withdrawn_at", "withdrawn_at", DT, "Time of withdrawal. Licensees holding the record are told per their licence.", "2026-11-02T10:15:00+05:30"),
 ]  # fmt: skip
 
