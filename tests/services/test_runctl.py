@@ -103,8 +103,9 @@ def test_start_and_stop_the_real_app(tmp_path: Path, monkeypatch: pytest.MonkeyP
         stopped = runctl.stop(settings)
     assert stopped.code == 0 and stopped.message == "stopped"
     assert not runctl.pid_path(settings).exists()
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", port))  # the port is free again
+    probe = HostProbe()
+    assert probe.port_free(port)  # free again for the next start (TIME_WAIT allowed, as uvicorn binds)
+    assert not probe.our_app_on_port(port)
 
 
 def test_installed_layout_finds_the_station_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
