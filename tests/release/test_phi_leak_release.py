@@ -25,6 +25,7 @@ from app.services.release.inputs import ReleaseRequest
 from app.services.release.query import zip_path
 from app.services.reports import ec_annual
 from app.store.audit import AuditFilter
+from tests.deid.test_phi_leak_core import _leaks
 from tests.release.conftest import CUSTODIAN, REVIEWER, TODAY, Cohort, licensee
 
 AUDITOR = Actor("u_auditor", frozenset({"auditor"}))
@@ -50,11 +51,6 @@ def _zip_text(data: bytes) -> str:
             body = z.read(name)
             parts.append(_dicom_text(body) if name.endswith(".dcm") else body.decode("latin-1"))
     return "\n".join(parts)
-
-
-def _leaks(blob: str, needles: list[str]) -> list[str]:
-    low = blob.lower()
-    return [n for n in needles if n.lower() in low]
 
 
 def test_t20_releases_catalogues_reid_sample_ec_report_audit_logs(

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 from pathlib import Path
 
@@ -73,9 +74,34 @@ def _original_uids(inbox: Path) -> list[str]:
     return sorted(uids)
 
 
+# Values this app derives from the centre key, so their digits change with every key: generated UIDs
+# (2.25.<decimal of an HMAC>, app/deid/pseudonyms.py) and hex digests (hashes, audit chain, checksums).
+# A digit needle such as the PIN 226001 matched inside one by chance (about 3% of runs with a fresh key),
+# so they are masked before matching. Everything else is still a plain substring match.
+# A digest is a whole token of 16+ hex characters with at least one letter, so the digit runs of an original
+# UID (1.2.826...498.1182519...) are never masked; the guard in _leaks fails if any needle could be.
+GENERATED = re.compile(r"(?<![\d.])2\.25\.\d+|(?<![0-9a-f.])(?=[0-9a-f]*[a-f])[0-9a-f]{16,}(?![0-9a-f.])")
+
+
 def _leaks(blob: str, needles: list[str]) -> list[str]:
-    low = blob.lower()
+    masked = [n for n in needles if GENERATED.search(n)]
+    assert not masked, f"needles the mask could hide: {masked}"  # an original UID or digest is never masked
+    low = GENERATED.sub(" <generated> ", blob).lower()
     return [n for n in needles if n.lower() in low]
+
+
+def test_leak_matcher_masks_only_key_derived_values() -> None:  # TR-SEC-02
+    uid = "2.25.753177700559806653939109149922226001"  # seen in a real run: ends in the planted PIN 226001
+    digest = "9f0e" + "226001" + "ab" * 10
+    assert _leaks(f"UI {uid} sha {digest}", ["226001"]) == []
+    plain = ("Lucknow 226001", "PIN226001", "226001,", uid.replace("2.25.", "1.2."), "1.3.12.2.25.9226001")
+    for text in plain:
+        assert _leaks(text, ["226001"]) == ["226001"], text  # anywhere else it is still a leak
+    original = "1.2.826.0.1.3680043.8.498.11825191792388388549471872744784550284"
+    assert _leaks(f"UI {original}", [original]) == [original]  # original UIDs keep their long digit runs
+    for bad in ("2.25.1234", "ab" * 8):  # a generated UID, a digest-shaped token
+        with pytest.raises(AssertionError, match="needles the mask could hide"):
+            _leaks("x", [bad])
 
 
 def _header_text(path: Path) -> str:

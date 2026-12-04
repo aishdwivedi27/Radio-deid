@@ -17,11 +17,12 @@ from app.deid.keys import load_or_create_key
 from tests.api.conftest import Station
 from tests.conftest import PHI
 from tests.deid.helpers import write_study
+from tests.deid.test_phi_leak_core import _leaks as shared_leaks
 from tests.services.conftest import FAST, ingest_folder
 
 
 def _leaks(blob: str) -> list[str]:
-    return [p for p in PHI if p.lower() in blob.lower()]
+    return shared_leaks(blob, PHI)
 
 
 def test_auth_governance_paths_leak_nothing(

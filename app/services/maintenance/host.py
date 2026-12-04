@@ -10,6 +10,7 @@ probe with a fake.
 from __future__ import annotations
 
 import json
+import os
 import socket
 import subprocess  # nosec B404 - fixed commands, no shell
 import sys
@@ -72,6 +73,11 @@ class HostProbe:
 
     def port_free(self, port: int) -> bool:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if os.name != "nt":
+                # As uvicorn binds on POSIX: TIME_WAIT left by closed connections (every health probe)
+                # must not read as "in use"; a listening socket still refuses the bind. On Windows the flag
+                # would allow binding over a live listener, so it stays off (Windows ignores TIME_WAIT here).
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind(("127.0.0.1", port))
             except OSError:

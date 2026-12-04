@@ -14,11 +14,12 @@ from pathlib import Path
 import pytest
 
 from app.services.jobs import run
-from tests.deid.test_phi_leak_core import PLANTED, _leaks, _original_uids
+from tests.deid.test_phi_leak_core import GENERATED, PLANTED, _leaks, _original_uids
 from tests.jobs.conftest import Site, folder_files, sse, upload
 
 
-def _files_blob(site: Site) -> str:
+def _files(site: Site) -> list[tuple[str, str]]:
+    """(path, text) for every file name and file body under output/ and app_data/ outside secure/."""
     parts = []
     for base in (site.ctx.paths.output_root, site.ctx.paths.app_data_dir):
         if not base.exists():
@@ -26,10 +27,27 @@ def _files_blob(site: Site) -> str:
         for p in base.rglob("*"):
             if p.is_relative_to(site.ctx.paths.secure_dir):
                 continue
-            parts.append(p.name)
+            parts.append((f"{p} (name)", p.name))
             if p.is_file() and not p.name.endswith(".lock"):
-                parts.append(p.read_bytes().decode("latin-1"))
-    return "\n".join(parts)
+                parts.append((str(p), p.read_bytes().decode("latin-1")))
+    return parts
+
+
+def _files_blob(site: Site) -> str:
+    return "\n".join(text for _, text in _files(site))
+
+
+def _where(parts: list[tuple[str, str]], needles: list[str]) -> list[str]:
+    """Each hit as 'needle in path at offset: context', so a failure names the file (synthetic data only)."""
+    hits = []
+    for path, text in parts:
+        text = GENERATED.sub(" <generated> ", text)
+        low = text.lower()
+        for n in needles:
+            i = low.find(n.lower())
+            if i >= 0:
+                hits.append(f"{n!r} in {path} at {i}: {text[max(0, i - 40) : i + 40]!r}")
+    return hits
 
 
 def test_no_identifier_in_any_api_body_or_sse_message(
@@ -60,7 +78,8 @@ def test_no_identifier_in_any_api_body_or_sse_message(
     needles = PLANTED + _original_uids(sample_inbox)
     assert _leaks("\n".join(bodies), needles) == []
     assert _leaks(caplog.text, needles) == []
-    assert _leaks(_files_blob(site), needles) == []
+    parts = _files(site)
+    assert _leaks("\n".join(t for _, t in parts), needles) == [], _where(parts, needles)
     names = {Path(rel).name for rel, _ in files} - {"report.txt"}  # generic names would match anything
     leaked = [n for n in names if len(n) > 6 and n in "\n".join(bodies[:6])]
     assert leaked == [], leaked  # no uploaded file name in the job, list or SSE responses

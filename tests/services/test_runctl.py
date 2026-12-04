@@ -14,6 +14,7 @@ from alembic import command
 
 from app.config import build_settings, default_settings_file
 from app.services.maintenance import runctl
+from app.services.maintenance.host import HostProbe
 from app.services.maintenance.upgrade import upgrade_db
 from app.store import audit
 from app.store.db import Database, alembic_config, head_revision, init_db
@@ -36,6 +37,25 @@ def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
+
+
+def test_port_free_ignores_time_wait_but_not_a_listener() -> None:  # TR-INST-01, TR-INST-03
+    # The server closing first (as after every health probe) leaves its port in TIME_WAIT; on macOS and
+    # Linux a plain bind() then fails for ~60 s, so stop timed out in CI while the app had already exited.
+    listener = socket.socket()
+    if os.name != "nt":  # as uvicorn's listener; accepted sockets (and their TIME_WAIT) inherit it
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    port = int(listener.getsockname()[1])
+    assert not HostProbe().port_free(port)  # a live listener is in use
+    client = socket.create_connection(("127.0.0.1", port))
+    conn, _ = listener.accept()
+    conn.close()  # server side closes first -> TIME_WAIT on the server port
+    client.recv(1)
+    client.close()
+    listener.close()
+    assert HostProbe().port_free(port)
 
 
 def test_pid_file_round_trip(tmp_path: Path) -> None:
