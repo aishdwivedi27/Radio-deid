@@ -23,8 +23,6 @@ PLATFORMS: dict[str, dict[str, str]] = {
                   "platform_machine": "AMD64", "os_name": "nt"},
     "macosx_arm64": {"tag": "macosx_13_0_arm64", "sys_platform": "darwin", "platform_system": "Darwin",
                      "platform_machine": "arm64", "os_name": "posix"},
-    "macosx_x86_64": {"tag": "macosx_13_0_x86_64", "sys_platform": "darwin", "platform_system": "Darwin",
-                      "platform_machine": "x86_64", "os_name": "posix"},
     "linux_x86_64": {"tag": "manylinux2014_x86_64", "sys_platform": "linux", "platform_system": "Linux",
                      "platform_machine": "x86_64", "os_name": "posix"},
 }  # fmt: skip

@@ -61,8 +61,11 @@ check_os() {
       local major
       major="$(sw_vers -productVersion | cut -d. -f1)"
       [ "$major" -ge 13 ] || fail "macOS 13 or later is required (this is $(sw_vers -productVersion)). See guide B1."
-      if [ "$(uname -m)" = "arm64" ]; then PLATFORM=macosx_arm64; else PLATFORM=macosx_x86_64; fi
-      say "macOS $(sw_vers -productVersion) ($(uname -m)): OK" ;;
+      # hw.optional.arm64 is 1 on Apple silicon even inside a Rosetta (x86_64) Terminal
+      [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] \
+        || fail "An Apple silicon Mac (M1 or later) is required; Intel Macs are not supported. See guide B1."
+      PLATFORM=macosx_arm64
+      say "macOS $(sw_vers -productVersion) (Apple silicon): OK" ;;
     Linux)
       PLATFORM=linux_x86_64
       say "Linux: development and CI only (not a supported station platform)" ;;

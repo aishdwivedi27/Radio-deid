@@ -50,7 +50,11 @@ def current_platform() -> str:
     if sys.platform == "win32":
         return "win_amd64"
     if sys.platform == "darwin":
-        return "macosx_arm64" if machine in ("arm64", "aarch64") else "macosx_x86_64"
+        if machine not in ("arm64", "aarch64"):
+            raise SystemExit(
+                "Intel Macs are not a supported platform (D-063); use Apple silicon or --platforms"
+            )
+        return "macosx_arm64"
     return "linux_x86_64"
 
 
@@ -178,7 +182,7 @@ def build(args: argparse.Namespace, log: Log = print) -> Path:
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
-    p.add_argument("--platforms", nargs="+", default=["win_amd64", "macosx_arm64", "macosx_x86_64"])
+    p.add_argument("--platforms", nargs="+", default=["win_amd64", "macosx_arm64"])
     p.add_argument("--out", type=Path, default=REPO / "build")
     p.add_argument("--cache", type=Path, help="wheel download cache (default <out>/wheel-cache)")
     p.add_argument("--skip-web-build", action="store_true", help="use the existing web/dist")

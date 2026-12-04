@@ -25,8 +25,9 @@ def test_lock_parse_and_platform_markers() -> None:
     assert all(e.hashes for e in entries)
     win = {e.name for e in release_lock.for_platform(entries, "win_amd64")}
     mac = {e.name for e in release_lock.for_platform(entries, "macosx_arm64")}
-    assert "colorama" in win and "colorama" not in mac  # sys_platform == 'win32' only
-    assert win - {"colorama"} == mac
+    win_only = {"colorama", "pyreadline3"}  # sys_platform == 'win32' only
+    assert win_only <= win and not win_only & mac
+    assert win - win_only == mac
 
 
 def test_offline_lock_pins_urls_and_keeps_hashes(tmp_path: Path) -> None:
@@ -78,6 +79,18 @@ def test_unknown_platform_is_refused() -> None:
     args = argparse.Namespace(platforms=["solaris"], out=Path("unused"), cache=None)
     with pytest.raises(SystemExit, match="unknown platform"):
         build_release.build(args)
+
+
+def test_intel_mac_is_not_a_platform(monkeypatch: pytest.MonkeyPatch) -> None:  # TR-PLAT-01, D-063
+    assert "macosx_x86_64" not in release_lock.PLATFORMS
+    monkeypatch.setattr(build_release.sys, "platform", "darwin")
+    monkeypatch.setattr(build_release.platform, "machine", lambda: "x86_64")
+    with pytest.raises(SystemExit, match="Intel Macs are not a supported platform"):
+        build_release.current_platform()
+    monkeypatch.setattr(build_release.platform, "machine", lambda: "arm64")
+    assert build_release.current_platform() == "macosx_arm64"
+    sh = (INSTALL / "install.sh").read_text(encoding="ascii")
+    assert "hw.optional.arm64" in sh and "macosx_x86_64" not in sh  # Rosetta-safe Apple silicon check
 
 
 @pytest.mark.parametrize("name", ["install.ps1", "start.ps1", "stop.ps1"])
