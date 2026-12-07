@@ -33,7 +33,7 @@ export function detail(over: Partial<PendingDetail> = {}): PendingDetail {
   return {
     record_id: RID, version: 1, state: "awaiting_review", job_id: "J20261129-101500-ab12", review_flags: [],
     findings: [], banners: [], no_report: false, banner_text: null, hold_reason: null, review_mode: "every_record",
-    self_review_blocked: false, viewed_full: [],
+    self_review_blocked: false, viewed_full: [], centre_decision: { decision: null, decided_at: null }, face_in_scan: false,
     required_checks: [{ code: "no_face_visible", label: "No face visible" },
       { code: "no_sensitive_context", label: "No recognisable person, medico-legal or sensitive context noticed" }],
     note_required: false, full_view_required: false, finding_category_prefill: "NORMAL",

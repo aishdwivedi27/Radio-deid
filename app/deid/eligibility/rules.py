@@ -26,6 +26,7 @@ SYNTHETIC_INSTITUTION = "SYNTHETIC-DEMO"
 SYNTHETIC_PREFIX = "DEMO-"
 ADULT_AGE = 18
 AGE_CHECK = "AGE_CHECK"
+CENTRE_DECISION = "CENTRE_DECISION"  # face-near MR: the Custodian accepts or excludes it (rules 1.3, D-068)
 Rule = dict[str, Any]
 
 
@@ -127,8 +128,8 @@ def _flag_or_keywords(study: Study, rule: Rule, ctx: ScreenContext) -> str | Non
 
 def _face(study: Study, rule: Rule, ctx: ScreenContext) -> str | None:
     """CT/MR whose face is the subject (FACE, ORBIT) by keyword; cephalograms and lateral dental views
-    (interpretation of the rule's ``also`` text). Since rules 1.2 head-region CT/MR is defaced instead
-    (``deface_evidence``) and CBCT is allowed (D-067)."""
+    (interpretation of the rule's ``also`` text). Since rules 1.2 head-region CT/MR is not excluded
+    (``face_in_scan``) and CBCT is allowed (D-067, D-068)."""
     mod = ",".join(sorted(study.modalities))
     if study.modalities & set(rule.get("modalities", [])) and (hit := _keyword_hit(study, rule)):
         return ev.face(mod, hit)
@@ -141,19 +142,35 @@ def _face(study: Study, rule: Rule, ctx: ScreenContext) -> str | None:
     return None
 
 
-def deface_evidence(study: Study, rules: dict[str, Any]) -> str:
-    """Why a study must be defaced before release ('' when not): head-region CT/MR by keyword, unless a
-    CBCT keyword is present (rules 1.2, D-067; TR-DEID-12). Read from the FACE_BEARING rule's ``deface``."""
+def face_in_scan(study: Study, rules: dict[str, Any]) -> tuple[str, bool]:
+    """(evidence, centre decision) for head-region CT/MR processed without defacing ('' when not): by
+    keyword, unless a CBCT keyword is present (rules 1.3, D-068). The centre decision applies to MR of the
+    face-near regions (review flag CENTRE_DECISION). Read from the FACE_BEARING rule's ``face_in_scan``."""
     for rule in rules["rules"]:
-        spec = rule.get("deface")
+        spec = rule.get("face_in_scan")
         if not spec or not study.modalities & set(spec["modalities"]):
             continue
-        fields = {"fields": rule.get("fields", [])}
-        if _keyword_hit(study, {**fields, "keywords": spec.get("exempt_keywords", []), "match": "word"}):
-            return ""
-        if hit := _keyword_hit(study, {**fields, "keywords": spec["keywords"], "match": "word"}):
-            return ev.face(",".join(sorted(study.modalities)), hit)
-    return ""
+        fields = {"fields": rule.get("fields", []), "match": "word"}
+        if _keyword_hit(study, {**fields, "keywords": spec.get("exempt_keywords", [])}):
+            return "", False
+        hit = _keyword_hit(study, {**fields, "keywords": spec["keywords"]})
+        if not hit:
+            return "", False
+        near = spec.get("centre_decision") or {}
+        decide = bool(
+            study.modalities & set(near.get("modalities", []))
+            and _keyword_hit(study, {**fields, "keywords": near.get("keywords", [])})
+        )
+        return ev.face(",".join(sorted(study.modalities)), hit), decide
+    return "", False
+
+
+def face_amendment_ref(rules: dict[str, Any] | None = None) -> str:
+    """The ec_amendment_ref a face-in-scan record needs before release (gate G9); 'pending' = none yet."""
+    for rule in (rules or load_exclusion_rules())["rules"]:
+        if spec := rule.get("face_in_scan"):
+            return str(spec.get("ec_amendment_ref") or "pending")
+    return "pending"
 
 
 CHECKS: dict[str, Callable[[Study, Rule, ScreenContext], str | None]] = {
@@ -189,13 +206,15 @@ def screen(
     version = str(rules["rules_version"])
     age, age_src = study.age()
     if not matches:
+        face, decide = face_in_scan(study, rules)
         return ScreenResult(
             excluded=False,
             consent_basis=basis,
             rules_version=version,
             age=age,
             age_source=age_src,
-            deface=deface_evidence(study, rules),
+            face_in_scan=face,
+            centre_decision=decide,
         )
     rule_id, reason, found = matches[0]
     return ScreenResult(

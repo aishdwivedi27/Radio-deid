@@ -6,6 +6,7 @@ import { ErrorNotice, Notice } from "../../components/common/Notice";
 import { StatusChip } from "../../components/common/StatusChip";
 import { AppendPreview } from "../../components/review/AppendPreview";
 import { ApprovalForm } from "../../components/review/ApprovalForm";
+import { CentreDecisionPanel } from "../../components/review/CentreDecisionPanel";
 import { ChecksPanel } from "../../components/review/ChecksPanel";
 import { ImageStrip } from "../../components/review/ImageStrip";
 import { ReportPanel } from "../../components/review/ReportPanel";
@@ -23,7 +24,8 @@ export function ReviewRecordPage({ rid }: { rid: string }) {
   const at = ids.indexOf(rid);
   if (detail.error) return <><QueueLink /><ErrorNotice error={detail.error} /></>;
   if (!detail.data || !options.data) return <p className="hint">Loading…</p>;
-  return <Loaded key={`${rid}-${detail.data.version}`} d={detail.data} options={options.data} ids={ids} at={at} />;
+  return <Loaded key={`${rid}-${detail.data.version}`} d={detail.data} options={options.data} ids={ids} at={at}
+    onReload={detail.reload} />;
 }
 
 const QueueLink = () => <a href="#/review">← Review queue</a>;
@@ -33,9 +35,10 @@ interface LoadedProps {
   options: ReviewOptions;
   ids: string[];
   at: number;
+  onReload: () => void;
 }
 
-function Loaded({ d, options, ids, at }: LoadedProps) {
+function Loaded({ d, options, ids, at, onReload }: LoadedProps) {
   const { can } = useSession();
   const { query } = useLocation();
   const dec = useDecision(d);
@@ -73,6 +76,7 @@ function Loaded({ d, options, ids, at }: LoadedProps) {
       </div>
       {query.get("done") ? <Notice tone="ok">{query.get("done")}</Notice> : null}
       {d.hold_reason ? <Notice tone="warn">Held: {d.hold_reason}</Notice> : null}
+      <CentreDecisionPanel d={d} canDecide={can("records.centre_decide")} onDone={onReload} />
       <div className="review-grid">
         <div className="review-main">
           <ImageStrip images={d.images} viewed={dec.viewed} needFullView={d.full_view_required} onFullView={dec.markViewed} />

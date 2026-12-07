@@ -21,6 +21,7 @@ export const FLAG_TEXT: Record<string, string> = {
   "A7-I": "Text was found inside the image area. Open every image at full size and check the pixels.",
   PREGNANCY_CHECK: "The study may show a pregnancy. Check that none is visible.",
   AGE_CHECK: "No age in the header or the report. Confirm from the images and report that the patient is 18 or over.",
+  CENTRE_DECISION: "Face-near MR, not defaced. The Custodian must accept it as scanned before it can be approved.",
 };
 
 export const SOURCE_LABEL: Record<string, string> = { txt: "TXT", docx: "DOCX", pdf: "PDF" };

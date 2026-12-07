@@ -61,6 +61,7 @@ RECORDS: list[Field] = [
     f("reviewer_id", "qa.reviewer_id", "string", "Internal user ID of the approving reviewer (e.g. `u_0003`); not a name."),
     f("decision", "qa.decision", "`approved`", "Review decision. Only approved records are appended."),
     f("decided_at", "qa.decided_at", DT, "Time of the approval (real time, not shifted)."),
+    f(None, "qa.face_in_scan", "`true` or absent", "JSON only: a head-region CT/MR processed without defacing (rules 1.3, D-068); the face can be rebuilt from the images. Released only when the ethics approval lists the face amendment reference (gate G9).", "true"),
     f("job_id", "job_id", "string `J<date>-<time>`", "Processing job that produced this version."),
     f("processed_at", "processed_at", DT, "Time the de-identification ran."),
     f("finalised_at", "finalised_at", DT, "Time the version was written to the output."),

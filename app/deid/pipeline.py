@@ -21,7 +21,7 @@ from app.deid import pseudonyms as ps
 from app.deid.dicom import triage
 from app.deid.dicom.policy import policy_for
 from app.deid.dicom.rebuild import RebuildContext, build_dataset, method_text
-from app.deid.eligibility.rules import review_flags, screen
+from app.deid.eligibility.rules import CENTRE_DECISION, review_flags, screen
 from app.deid.identifiers import collect, identifier_regex
 from app.deid.keys import key_fingerprint
 from app.deid.ocr import engine as ocr_engine
@@ -269,8 +269,6 @@ def _build(
     part = _report_part(tmp, rec, image_ids, src, ids, s, prior)
     write_preview(tmp / f"{new_ids[len(new_ids) // 2]}.dcm", tmp / f"{rec.record_id}_preview.png")
     rec.findings = a_checks.check_deid(tmp, ids, imgs.remaining)
-    if screen_result.deface:  # rules 1.2 (D-067): never released undefaced; defacing is TR-DEID-12
-        rec.findings.append(Finding("DEFACE_REQUIRED", "head CT/MR must be defaced before release"))
     not_applicable = ({"A4"} if not part.present else set()) | ({"A7"} if not imgs.ocr_used else set())
     inputs = RecordInputs(
         rec.record_id,
@@ -291,6 +289,8 @@ def _build(
     rec.redactions = dict(part.redactions or {})
     rec.ocr_regions = sum(int(r["ocr_regions"]) for r in imgs.rows)
     rec.review_flags = (["A7-I"] if imgs.interior else []) + review_flags(headers, src.text if src else None)
+    if screen_result.centre_decision:  # rules 1.3 (D-068): face-near MR waits for the Custodian
+        rec.review_flags.append(CENTRE_DECISION)
     planned = c_checks.status([], part.present)
     rec.record_row = record_row(inputs, a_checks.status(rec.findings, not_applicable), planned)
     write_record_json(tmp, rec.record_row)

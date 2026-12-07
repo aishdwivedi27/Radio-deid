@@ -211,6 +211,10 @@
         "decided_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "face_in_scan": {
+          "const": true,
+          "description": "rules 1.3 (D-068): head-region CT/MR processed without defacing; released only when the active approval lists the face ec_amendment_ref (gate G9). Absent otherwise."
         }
       }
     },

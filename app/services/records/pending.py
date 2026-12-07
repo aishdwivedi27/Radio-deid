@@ -140,6 +140,7 @@ def get_pending(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str, 
         image_rows = [json.loads(i.row_json) for i in recs.images(s, record_id, recs.PENDING)]
         flags, findings = json.loads(ver.review_flags_json or "[]"), json.loads(ver.findings_json or "[]")
         version, state, job_id, hold = ver.version, ver.state, ver.job_id, ver.hold_reason
+        centre = {"decision": ver.centre_decision, "decided_at": ver.centre_decided_at}
         mode = review_mode(s)
         self_blocked = _blocked_jobs(s, actor)(job_id)
         viewed = sorted(recs.viewed(s, record_id, version, actor.user_id))
@@ -180,6 +181,8 @@ def get_pending(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str, 
         "review_mode": mode,
         "self_review_blocked": self_blocked,  # separation of duties: this reviewer started the job
         "viewed_full": viewed,  # images this reviewer has opened at full size (A7-I)
+        "centre_decision": centre,  # rules 1.3 (D-068): set when the Custodian accepted a face-near MR
+        "face_in_scan": bool((row.get("qa") or {}).get("face_in_scan")),
         **checks.requirements(row, flags).as_dict(),
         "finding_category_prefill": None if no_report else category.suggest(text),
         "preview_url": f"{base}/preview.png",

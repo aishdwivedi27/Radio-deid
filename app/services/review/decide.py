@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.auth.errors import Actor, AppError, not_found
+from app.deid.eligibility.rules import CENTRE_DECISION
 from app.deid.record.finalrow import finding_codes
 from app.deid.review import checks as rules
 from app.deid.types import DeidError
@@ -35,6 +36,7 @@ REJECT_REASONS = ("burned_in_text_visible", "identifier_in_report", "wrong_repor
 EXCLUDE_REASONS = ("MEDICO_LEGAL", "SENSITIVE_REFERRAL", "STAFF_VIP_RECOGNISED", "PREGNANCY_VISIBLE",
                    "FACE_VISIBLE", "OTHER")  # fmt: skip
 NOTE_MAX = 2000
+CENTRE_WAIT = "Face-near MR: the Custodian must accept this record before it can be approved (rules 1.3)."
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,7 @@ class Waiting:
     row: dict[str, Any]
     flags: list[str]
     new_images: list[str]  # the version's pending (new) images
+    centre_decision: str | None = None  # "accepted" once the Custodian has accepted a face-near MR (D-068)
 
 
 def waiting(ctx: ServiceContext, record_id: str) -> Waiting:
@@ -56,7 +59,7 @@ def waiting(ctx: ServiceContext, record_id: str) -> Waiting:
             raise not_found("No such pending record.")
         new = [i.image_id for i in recs.images(s, record_id, recs.PENDING)]
         return Waiting(record_id, ver.version, ver.state, json.loads(ver.row_json),
-                       json.loads(ver.review_flags_json or "[]"), new)  # fmt: skip
+                       json.loads(ver.review_flags_json or "[]"), new, ver.centre_decision)  # fmt: skip
 
 
 def _current(ctx: ServiceContext, actor: Actor, record_id: str, version: int) -> Waiting:
@@ -78,6 +81,8 @@ def _note(note: str | None) -> str | None:
 
 def _check_requirements(ctx: ServiceContext, actor: Actor, w: Waiting, ticked: Mapping[str, bool],
                         note: str | None) -> None:  # fmt: skip
+    if CENTRE_DECISION in w.flags and w.centre_decision != "accepted":
+        raise AppError(409, "centre_decision_required", CENTRE_WAIT)
     req = rules.requirements(w.row, w.flags)
     missing = rules.missing(req, ticked, note)
     if missing:

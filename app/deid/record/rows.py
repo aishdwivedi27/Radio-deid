@@ -116,6 +116,13 @@ def now_iso() -> str:
     return dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def _qa(screen: ScreenResult, auto: dict[str, str], consistency: dict[str, str]) -> dict[str, Any]:
+    qa: dict[str, Any] = {"auto_checks": auto, "consistency_checks": consistency}
+    if screen.face_in_scan:  # rules 1.3 (D-068): released only under the face ec_amendment_ref (gate G9)
+        qa["face_in_scan"] = True
+    return qa
+
+
 def record_row(inp: RecordInputs, auto: dict[str, str], consistency: dict[str, str]) -> dict[str, Any]:
     first, rows = inp.first, inp.image_rows
     sex = str(first.get("PatientSex", "") or "").upper()
@@ -139,7 +146,7 @@ def record_row(inp: RecordInputs, auto: dict[str, str], consistency: dict[str, s
         "report": inp.report.as_row(inp.rid),
         "ocr_regions_masked": sum(r["ocr_regions"] for r in rows),
         "images_excluded": [{"reason": k, "count": v} for k, v in sorted(inp.excluded.items())],
-        "qa": {"auto_checks": auto, "consistency_checks": consistency},
+        "qa": _qa(inp.screen, auto, consistency),
         "job_id": inp.job_id,
         "processed_at": inp.processed_at or now_iso(),
         "pipeline_version": inp.pipeline_version,

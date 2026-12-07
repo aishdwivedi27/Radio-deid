@@ -25,6 +25,7 @@ function answer(method: string, path: string): Response {
   if (path === `/api/pending/${RID}` && method === "GET") return json(200, current);
   if (path.endsWith("/approve")) return json(200, { status: "finalised" });
   if (path.endsWith("/reject")) return json(200, { status: "rejected" });
+  if (path.endsWith("/centre-decision")) return json(200, { status: "accepted" });
   return json(404, { error: "not_found", message: path });
 }
 
@@ -53,6 +54,31 @@ const approveBtn = () => screen.getByRole("button", { name: "Approve" }) as HTML
 const posts = () => calls.filter((c) => c.method === "POST");
 
 describe("Review record", () => {
+  it("face-near MR: reviewers wait, the Custodian accepts with a note and password (rules 1.3, D-068)", async () => {
+    current = detail({ review_flags: ["CENTRE_DECISION"], note_required: true, face_in_scan: true });
+    await open();
+    expect(screen.getByText(/waiting for the Custodian/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Accept as scanned" })).toBeNull();
+    cleanup();
+    perms = ["pending.view", "records.centre_decide", "records.view"];
+    await open();
+    const accept = screen.getByRole("button", { name: "Accept as scanned" }) as HTMLButtonElement;
+    expect(accept.disabled).toBe(true);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Note"), "Centre accepts.");
+    await user.type(screen.getByLabelText("Your password"), "Synthetic-Pass-1!");
+    await user.click(accept);
+    await waitFor(() => expect(posts().map((c) => c.body)).toEqual(
+      [{ version: 1, decision: "accept", note: "Centre accepts.", password: "Synthetic-Pass-1!" }]));
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("shows that the Custodian accepted a face-near MR", async () => {
+    current = detail({ review_flags: ["CENTRE_DECISION"], centre_decision: { decision: "accepted", decided_at: "2026-12-07T18:00:00+05:30" } });
+    await open();
+    expect(screen.getByText(/The Custodian accepted this face-near MR/)).toBeTruthy();
+  });
+
   it("labels every image with the image_id that the image rows will append", async () => {
     await open();
     const shown = screen.getAllByTestId("image-id").map((e) => e.textContent);

@@ -64,6 +64,7 @@ APP_EVENTS: frozenset[str] = frozenset(
         "backup.restored",  # SPEC §15.4 restore from a full backup (Phase 7, D-054)
         "key.restored",  # restore --key-only onto a station without a key (Phase 7 inc9, D-062)
         "app.upgraded",  # SPEC §15.6 migrations run by an update (Phase 7 inc7)
+        "record.centre_accepted",  # Custodian accepts a face-near MR as scanned (rules 1.3, D-068)
     }
 )  # fmt: skip
 EVENTS: frozenset[str] = SPEC_EVENTS | APP_EVENTS

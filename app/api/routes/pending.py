@@ -2,7 +2,8 @@
 
 Reads show de-identified content only: rows, redacted report, findings, and PNGs rendered from the pending
 DICOM files. Approve / reject / exclude / approve-batch need ``records.review`` (Admin, Reviewer) and keep
-separation of duties; operators cannot approve.
+separation of duties; operators cannot approve. The centre's decision on a face-near MR needs
+``records.centre_decide`` (Custodian, password re-entry; rules 1.3, D-068).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import Ctx, require
 from app.auth.errors import Actor
 from app.services.records import pending
-from app.services.review import batch, decide, options
+from app.services.review import batch, centre, decide, options
 
 router = APIRouter(prefix="/api/pending")
 RecordId = Annotated[str, Path(pattern=r"^S[0-9A-F]{12}$")]
@@ -35,6 +36,13 @@ class Decision(BaseModel):
     version: int
     reason_code: str
     note: str | None = None
+
+
+class CentreDecision(BaseModel):
+    version: int
+    decision: str
+    note: str | None = None
+    password: str | None = None
 
 
 class Batch(BaseModel):
@@ -86,6 +94,16 @@ def reject(record_id: RecordId, body: Decision, ctx: Ctx, actor: Review) -> dict
 @router.post("/{record_id}/exclude")
 def exclude(record_id: RecordId, body: Decision, ctx: Ctx, actor: Review) -> dict[str, Any]:
     return decide.exclude_record(ctx, actor, record_id, body.version, body.reason_code, body.note)
+
+
+@router.post("/{record_id}/centre-decision")
+def centre_decision(
+    record_id: RecordId,
+    body: CentreDecision,
+    ctx: Ctx,
+    actor: Annotated[Actor, Depends(require("records.centre_decide"))],
+) -> dict[str, Any]:
+    return centre.centre_decide(ctx, actor, record_id, body.version, body.decision, body.note, body.password)
 
 
 @router.get("/{record_id}/preview.png")

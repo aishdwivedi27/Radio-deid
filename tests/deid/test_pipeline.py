@@ -61,15 +61,24 @@ def test_truncated_series_number_noted(tmp_path: Path, key: bytes) -> None:  # T
     assert row["image_id"].endswith("-2345-000001") and row["series_number"] == 12345
 
 
-def test_head_ct_held_until_defaced(tmp_path: Path, key: bytes) -> None:  # rules 1.2 (D-067), TR-DEID-12
-    """Head CT is no longer excluded, but it is never released undefaced: it stops at auto-QA."""
+def test_head_ct_reaches_review_marked_face_in_scan(tmp_path: Path, key: bytes) -> None:  # rules 1.3, D-068
+    """Head CT is not defaced: it reaches review, marked qa.face_in_scan for the release gate (G9)."""
     write_study(tmp_path / "in", modality="CT", BodyPartExamined="HEAD")
     rec = process_study(_group(tmp_path / "in"), None, key, DeidSettings(ocr_enabled=False), tmp_path / "p")
-    assert rec.screen and not rec.screen.excluded
-    assert rec.status == "auto_qa_failed" and "DEFACE_REQUIRED" in [f.check for f in rec.findings]
+    assert rec.status == "awaiting_review", [str(f) for f in rec.findings]
+    assert rec.record_row and rec.record_row["qa"]["face_in_scan"] is True
+    assert "CENTRE_DECISION" not in rec.review_flags
+
+
+def test_face_near_mr_waits_for_centre(tmp_path: Path, key: bytes) -> None:  # rules 1.3, D-068
+    write_study(tmp_path / "in", modality="MR", StudyDescription="MRI PNS")
+    rec = process_study(_group(tmp_path / "in"), None, key, DeidSettings(ocr_enabled=False), tmp_path / "p")
+    assert rec.status == "awaiting_review" and "CENTRE_DECISION" in rec.review_flags
+    assert rec.record_row and rec.record_row["qa"]["face_in_scan"] is True
 
 
 def test_cbct_released_without_defacing(tmp_path: Path, key: bytes) -> None:  # D-067 (owner: CBCT allowed)
     write_study(tmp_path / "in", modality="CT", BodyPartExamined="HEAD", StudyDescription="CBCT FULL MOUTH")
     rec = process_study(_group(tmp_path / "in"), None, key, DeidSettings(ocr_enabled=False), tmp_path / "p")
     assert rec.status == "awaiting_review", [str(f) for f in rec.findings]
+    assert rec.record_row and "face_in_scan" not in rec.record_row["qa"]

@@ -1,5 +1,5 @@
 {
-  "rules_version": "1.2",
+  "rules_version": "1.3",
   "description": "Eligibility screen rules (docs/SPEC.md \u00a76.4). Case-insensitive; evaluated in order; first match recorded. Adding a rule or keyword is always allowed; removing or narrowing needs an ec_amendment_ref (docs/RULES_CHANGES.md). Keyword lists are starter lists to confirm against the centre's report templates.",
   "rules": [
     {
@@ -162,7 +162,7 @@
         "PX dental with LAT or LATERAL"
       ],
       "action": "quarantine",
-      "deface": {
+      "face_in_scan": {
         "modalities": [
           "CT",
           "MR"
@@ -182,7 +182,23 @@
         "exempt_keywords": [
           "CBCT"
         ],
-        "note": "rules 1.2 (D-067): head-region CT/MR is not excluded; it is defaced before release (TR-DEID-12). CBCT is allowed without defacing (owner). Same fields as the rule."
+        "centre_decision": {
+          "modalities": [
+            "MR"
+          ],
+          "keywords": [
+            "NECK",
+            "SINUS",
+            "PNS",
+            "TMJ",
+            "DENTAL",
+            "MANDIBLE",
+            "MAXILLA"
+          ],
+          "review_flag": "CENTRE_DECISION"
+        },
+        "ec_amendment_ref": "pending",
+        "note": "rules 1.3 (D-068): head-region CT/MR is processed without defacing (the centre takes responsibility); the record carries qa.face_in_scan and is released only when the active approval lists this ec_amendment_ref (gate G9). MR of the face-near regions waits for the Custodian's decision (review flag CENTRE_DECISION). CBCT is exempt. Same fields as the rule."
       }
     },
     {

@@ -31,7 +31,9 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     # Start a job, watch progress, cancel own job
     "jobs.run": frozenset({ADMIN, OPERATOR}),
     # See pending records (de-identified previews only)
-    "pending.view": frozenset({ADMIN, OPERATOR, REVIEWER}),
+    "pending.view": frozenset({ADMIN, CUSTODIAN, OPERATOR, REVIEWER}),
+    # Accept as scanned or exclude a face-near MR held for the centre's decision (rules 1.3, D-068)
+    "records.centre_decide": frozenset({CUSTODIAN}),
     # Approve / reject / exclude (ethics) a record (separation of duties applies)
     "records.review": frozenset({ADMIN, REVIEWER}),
     # Create a release or re-identification sample (gate-enforced)

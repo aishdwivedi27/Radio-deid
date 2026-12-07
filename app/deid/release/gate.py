@@ -12,6 +12,10 @@ CR-02 (D-065): an approval recorded by attestation stores only its reference and
 it is active, G2 (opt-out notice and window) and the G9 cap are ``n/a`` and G3 (OPT_OUT list) is always
 ``n/a``: opt-out, expiry and legal opinion are the centre's responsibility outside the app. An approval
 recorded before CR-02 keeps its expiry, legal opinion, notice and cap, and G1, G2 and G9 still check them.
+
+D-068 (rules 1.3): head-region CT/MR is not defaced; such a record (``qa.face_in_scan``) is inside the
+approved cohort only when the approval lists the rules file's face ``ec_amendment_ref``, so G9 fails while
+that reference is "pending" or not recorded.
 """
 
 from __future__ import annotations
@@ -69,6 +73,7 @@ class GateInput:
     smallest_group: int | None = None
     flagged_in_set: int = 0  # withdrawn, excluded or flagged records still in the set (must be 0)
     outside_cohort: int = 0
+    face_unapproved: int = 0  # face-in-scan records while the face ec_amendment_ref is not approved (D-068)
     cohort_used: int = 0
     qa_failed: int = 0
 
@@ -185,6 +190,11 @@ def _g8(i: GateInput) -> Outcome:
 def _g9(i: GateInput) -> Outcome:
     if i.outside_cohort:
         return False, f"{i.outside_cohort} record(s) outside the approved cohort"
+    if i.face_unapproved:
+        return False, (
+            f"{i.face_unapproved} head CT/MR record(s) not defaced: the approval does not list the "
+            "face ec_amendment_ref (rules 1.3)"
+        )
     if i.approval.cap is None:
         return True, "inside the approved cohort (no cap stored, CR-02)"
     if i.cohort_used > i.approval.cap:

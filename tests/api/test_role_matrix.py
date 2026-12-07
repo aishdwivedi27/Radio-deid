@@ -25,7 +25,8 @@ SPEC_TABLE: dict[str, set[str]] = {
     "licensees.manage": {CUS},  # Licensee register
     "reid.record": {CUS},  # Record re-identification test results
     "jobs.run": {ADM, OPS},  # Start a job, watch progress, cancel own job
-    "pending.view": {ADM, OPS, REV},  # See pending records (de-identified previews only)
+    "pending.view": {ADM, CUS, OPS, REV},  # See pending records (de-identified previews only; CUS: D-068)
+    "records.centre_decide": {CUS},  # Accept or exclude a face-near MR (rules 1.3, D-068)
     "records.review": {ADM, REV},  # Approve / reject / exclude (ethics) a record (* separation of duties)
     "releases.create": {ADM, REV},  # Create a release or re-identification sample (gate-enforced)
     "records.withdraw": {CUS},  # Withdraw a record for a de-identification defect (D-061)
@@ -96,6 +97,8 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("POST", f"/api/pending/{_REC}/reject", {"json": {}}),
     ("POST", f"/api/pending/{_REC}/exclude", {"json": {}}),
     ("POST", "/api/pending/approve-batch", {"json": {"record_ids": [_REC]}}),
+    # Phase F increment 3: the centre's decision on a face-near MR (Custodian; missing record → 404/422)
+    ("POST", f"/api/pending/{_REC}/centre-decision", {"json": {}}),
     ("PUT", "/api/settings/retention", {"json": {}}),
     ("PUT", "/api/settings/review-mode", {"json": {}}),
     # Phase 5 increment 2: records and downloads (every role may read; missing record → 404)

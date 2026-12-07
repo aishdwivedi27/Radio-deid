@@ -46,6 +46,10 @@ class RecordVersion(Base):
     approval_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     decision_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
     decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # D-068 (rules 1.3): the Custodian's decision on a face-near MR (review flag CENTRE_DECISION)
+    centre_decision: Mapped[str | None] = mapped_column(String(10), nullable=True)  # accepted
+    centre_decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    centre_decided_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class ReviewView(Base):

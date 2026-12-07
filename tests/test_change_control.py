@@ -15,7 +15,7 @@ from app.deid.schemas import SCHEMA_DIR
 
 PINNED = {
     "dicom_allowlist.json": "e0e5e59c8eb6d40b3a90207e93ce7e75eaabc72b42468c76768e81333572f39b",
-    "exclusion_rules.json": "40da2fc09a3c729e383a67af96ebbf3ad465e1c76446da7b338033220722b7a9",
+    "exclusion_rules.json": "03deae8e94c62ac93bf53b85c370c46a655f7cac356090202026266213dd795a",
 }
 LOADER = Path("app/deid/schemas.py")
 TAG_LITERAL = re.compile(r"\(\s*[0-9A-Fa-f]{4}\s*,\s*[0-9A-Fa-f]{4}\s*\)|0x[0-9A-Fa-f]{8}\b")

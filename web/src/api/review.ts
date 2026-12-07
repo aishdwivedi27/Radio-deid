@@ -48,6 +48,8 @@ export interface PendingDetail {
   review_mode: string;
   self_review_blocked: boolean;
   viewed_full: string[];
+  centre_decision: { decision: "accepted" | null; decided_at: string | null };
+  face_in_scan: boolean;
   required_checks: { code: string; label: string }[];
   note_required: boolean;
   full_view_required: boolean;
@@ -89,6 +91,9 @@ export const rejectRecord = (rid: string, version: number, reason_code: string, 
 
 export const excludeRecord = (rid: string, version: number, reason_code: string, note: string) =>
   post<{ status: string }>(`/api/pending/${rid}/exclude`, { version, reason_code, note: note || null });
+
+export const centreDecision = (rid: string, version: number, decision: "accept" | "exclude", note: string, password: string) =>
+  post<{ status: string }>(`/api/pending/${rid}/centre-decision`, { version, decision, note, password });
 
 export const approveBatch = (record_ids: string[], finding_category: string | null, checks: Checks, note: string) =>
   post<BatchResult>("/api/pending/approve-batch", { record_ids, finding_category, checks, note: note || null });

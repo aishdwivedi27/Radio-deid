@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.auth.errors import AppError, not_found
+from app.deid.eligibility.rules import face_amendment_ref
 from app.deid.release import gate, sample, suppression
 from app.services.context import ServiceContext
 from app.services.governance import reid_tests
@@ -193,9 +194,17 @@ def gate_input(
             or flags.get(r["patient_code"], frozenset()) & BLOCKING_FLAGS
         ),
         outside_cohort=sum(1 for r in rows if r.get("cohort_ref") not in approval.cohort_refs),
+        face_unapproved=face_unapproved(rows, approval.cohort_refs),
         cohort_used=studies if approval.cap_unit == "studies" else images,  # checked only with a cap
         qa_failed=0,  # measured by qa_failed() outside this session (it opens its own)
     )
+
+
+def face_unapproved(rows: list[dict[str, Any]], refs: frozenset[str]) -> int:
+    """G9 (D-068): face-in-scan records while the face ec_amendment_ref is pending or not approved."""
+    ref = face_amendment_ref()
+    approved = ref != "pending" and ref in refs
+    return 0 if approved else sum(1 for r in rows if (r.get("qa") or {}).get("face_in_scan"))
 
 
 def qa_failed(ctx: ServiceContext, rows: list[dict[str, Any]]) -> int:

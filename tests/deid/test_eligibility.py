@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from app.deid.eligibility.report_age import age_from_report
-from app.deid.eligibility.rules import review_flags, screen
+from app.deid.eligibility.rules import face_amendment_ref, review_flags, screen
 from app.deid.pseudonyms import patient_code
 from app.deid.types import DeidError, DeidSettings, ScreenContext
 from tests.deid.helpers import make_ds
@@ -193,21 +193,33 @@ def test_t4_pregnancy_check_flag() -> None:  # T4 (library part), TR-ELIG-03
     assert flags(modality="CT", PatientSex="F", PatientAge="030Y", BodyPartExamined="ABDOMEN") == []
 
 
+def _has(field: str, kw: str, mod: str) -> str:
+    return f"{field} contains {kw} (Modality {mod})"
+
+
 @pytest.mark.parametrize(
-    ("kw", "deface"),
+    ("kw", "face", "decide"),
     [
-        ({"modality": "CT", "BodyPartExamined": "HEAD"}, "BodyPartExamined contains HEAD (Modality CT)"),
-        ({"modality": "MR", "StudyDescription": "BRAIN"}, "StudyDescription contains BRAIN (Modality MR)"),
-        ({"modality": "CT", "StudyDescription": "CT PNS"}, "StudyDescription contains PNS (Modality CT)"),
-        ({"modality": "CT", "BodyPartExamined": "HEAD", "StudyDescription": "CBCT FULL MOUTH"}, ""),
-        ({"modality": "CT", "StudyDescription": "CBCT MAXILLA"}, ""),
-        ({"modality": "DX", "BodyPartExamined": "SKULL"}, ""),  # 2D X-ray: no face surface to rebuild
-        ({"modality": "CT", "BodyPartExamined": "CHEST"}, ""),
+        ({"modality": "CT", "BodyPartExamined": "HEAD"}, _has("BodyPartExamined", "HEAD", "CT"), False),
+        ({"modality": "MR", "StudyDescription": "BRAIN"}, _has("StudyDescription", "BRAIN", "MR"), False),
+        ({"modality": "CT", "StudyDescription": "CT PNS"}, _has("StudyDescription", "PNS", "CT"), False),
+        ({"modality": "MR", "StudyDescription": "MRI PNS"}, _has("StudyDescription", "PNS", "MR"), True),
+        ({"modality": "MR", "BodyPartExamined": "NECK"}, _has("BodyPartExamined", "NECK", "MR"), True),
+        ({"modality": "MR", "StudyDescription": "TMJ"}, _has("StudyDescription", "TMJ", "MR"), True),
+        ({"modality": "CT", "BodyPartExamined": "HEAD", "StudyDescription": "CBCT FULL MOUTH"}, "", False),
+        ({"modality": "CT", "StudyDescription": "CBCT MAXILLA"}, "", False),
+        ({"modality": "DX", "BodyPartExamined": "SKULL"}, "", False),  # 2D X-ray: no face surface to rebuild
+        ({"modality": "CT", "BodyPartExamined": "CHEST"}, "", False),
     ],
 )
-def test_head_ct_mr_is_defaced_not_excluded(kw: dict[str, str], deface: str) -> None:  # rules 1.2, D-067
+def test_head_ct_mr_not_defaced(kw: dict[str, str], face: str, decide: bool) -> None:  # rules 1.3, D-068
     r = _screen(**kw)
-    assert not r.excluded and r.deface == deface and r.rules_version == "1.2"
+    assert not r.excluded and r.face_in_scan == face and r.centre_decision is decide
+    assert r.rules_version == "1.3"
+
+
+def test_face_amendment_pending() -> None:  # rules 1.3 (D-068): no face release until the EC amends
+    assert face_amendment_ref() == "pending"
 
 
 def test_cbct_allowed() -> None:  # TR-ELIG-07 (owner 7 Dec 2026, D-067: CBCT allowed without defacing)

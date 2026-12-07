@@ -52,4 +52,7 @@ def test_render_has_every_dataset_and_no_planted_identifier(tmp_path: Path) -> N
         assert all(f"`{fl.csv}`" in text for fl in fields if fl.csv)
     assert "anonymised" not in text.replace("pseudonymised, not anonymised", "")
     assert "irreversible" not in text.lower()
-    assert len(terms.RECORDS) == 40 and len(terms.IMAGES) == 24
+    csv_columns = sum(
+        1 for fl in terms.RECORDS if fl.csv
+    )  # JSON-only fields (qa.face_in_scan) have no column
+    assert csv_columns == 40 and len(terms.IMAGES) == 24
