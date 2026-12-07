@@ -106,10 +106,10 @@ def approve_record(
 ) -> dict[str, Any]:
     w = _current(ctx, actor, record_id, version)
     note = _note(note)
-    if finding_category not in finding_codes():
+    finding_category = finding_category or ""  # optional: '' = not tagged (owner, D-069)
+    if finding_category and finding_category not in finding_codes():
         raise AppError(422, "finding_category", "Choose a finding category from finding_categories.json.")
     _check_requirements(ctx, actor, w, ticked, note)
-    assert finding_category is not None
     if w.state == "awaiting_review":  # "approved" = an earlier approval whose finalise did not complete
         try:
             approve.record_decision(ctx, record_id, version, actor.user_id, "approved", finding_category,

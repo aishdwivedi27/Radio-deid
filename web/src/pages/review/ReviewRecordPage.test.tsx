@@ -119,6 +119,19 @@ describe("Review record", () => {
     expect(screen.queryByLabelText("Redacted report text")).toBeNull();
   });
 
+  it("approves without a finding category: it is optional (D-069)", async () => {
+    current = detail({ finding_category_prefill: null });
+    await open();
+    const user = userEvent.setup();
+    expect((screen.getByLabelText("Finding category (optional)") as HTMLSelectElement).value).toBe("");
+    await user.click(screen.getByLabelText("No face visible"));
+    await user.click(screen.getByLabelText(/No recognisable person/));
+    expect(approveBtn().disabled).toBe(false);
+    await user.click(approveBtn());
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toMatchObject({ finding_category: "" });
+  });
+
   it("shows the OCR banner and badge for a scanned report", async () => {
     current = detail({ report: { ...detail().report, extraction: "ocr" } });
     await open();

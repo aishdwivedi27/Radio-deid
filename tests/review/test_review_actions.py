@@ -161,6 +161,21 @@ def test_t31_image_only_record_banner_and_approval(site: Site) -> None:  # T31 r
     assert r.json()["appended"]["record"]["json"]["report"]["present"] is False
 
 
+def test_finding_category_is_optional(site: Site) -> None:  # owner D-069, TR-REV-02
+    """De-identification comes first: a record is approved untagged; a given code must still be known."""
+    rid = _one(site, "untagged")
+    rev = site.clients["reviewer"]
+    body = ready_body(rev, rid)
+    body["finding_category"] = "NOT_A_CODE"
+    r = rev.post(f"/api/pending/{rid}/approve", json=body)
+    assert r.status_code == 422 and r.json()["error"] == "finding_category"
+    del body["finding_category"]
+    r = rev.post(f"/api/pending/{rid}/approve", json=body)
+    assert r.status_code == 200
+    assert r.json()["appended"]["record"]["json"]["finding_category"] == ""
+    assert json.loads(_lines(site, "records.jsonl")[-1])["finding_category"] == ""
+
+
 def test_prefill_from_report(site: Site) -> None:
     folder = site.inbox / "rep"
     write_study(folder / "s", n=1, patient_id="DEMO-R-rep", accession="ACC-REP", name="Iyer^Mala")
@@ -236,7 +251,7 @@ def test_batch_runs_each_record_on_its_own(site: Site, monkeypatch: pytest.Monke
     (folder / "n" / "ACC-B1_report.txt").write_text("Normal study.\n", encoding="utf-8")
     write_study(
         folder / "i", n=1, patient_id="DEMO-R-b2", accession="ACC-B2", name="Iyer^Mala"
-    )  # image-only: no suggestion
+    )  # image-only: no suggestion, approved untagged (finding category optional, D-069)
     write_study(folder / "u", n=1, patient_id="DEMO-R-b3", accession="ACC-B3", modality="US", name="Das^Rita",
                 PatientAge="030Y", BodyPartExamined="ABDOMEN")  # fmt: skip
     start_job(site, folder)
@@ -249,9 +264,10 @@ def test_batch_runs_each_record_on_its_own(site: Site, monkeypatch: pytest.Monke
     assert r.status_code == 200
     out = r.json()
     by_code = {x.get("code", x["status"]) for x in out["results"]}
-    assert out["finalised"] == 1 and out["failed"] == 2
-    assert by_code == {"finalised", "finding_category", "flagged_individual"}
-    assert len(_lines(site, "records.jsonl")) == 1
+    assert out["finalised"] == 2 and out["failed"] == 1
+    assert by_code == {"finalised", "flagged_individual"}
+    rows = [json.loads(x) for x in _lines(site, "records.jsonl")]
+    assert sorted(r["finding_category"] for r in rows) == ["", "NORMAL"]
     assert (
         site.clients["operator"].post("/api/pending/approve-batch", json={"record_ids": ids}).status_code
         == 403

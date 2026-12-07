@@ -68,7 +68,7 @@ RECORDS: list[Field] = [
     f("pipeline_version", "pipeline_version", "semantic version", "Version of the de-identification pipeline. Any change to the tag allowlist or redaction rules raises it."),
     f("key_fingerprint", "key_fingerprint", "16 hex", "First 16 hex of SHA-256 of the centre's key: tells which key made the IDs. Never the key itself."),
     f("age_band", "age_band", "`00-04` … `85-89`, `90+`", "5-year band of the capped age."),
-    f("finding_category", "finding_category", "code", "Main finding chosen by the reviewer, from `docs/schemas/finding_categories.json` (e.g. NORMAL, FRACTURE, NODULE_MASS). Not a diagnosis; a coarse label for selection."),
+    f("finding_category", "finding_category", "code", "Main finding chosen by the reviewer, from `docs/schemas/finding_categories.json` (e.g. NORMAL, FRACTURE, NODULE_MASS). Not a diagnosis; a coarse label for selection. Optional: empty when the reviewer left it untagged."),
     f("consent_basis", "consent_basis", "`waiver` | `consent_flag`", "`waiver`: study on or before the ethics cut-off date (consent waived by the ethics committee). `consent_flag`: later study with recorded patient consent."),
     f("cohort_ref", "cohort_ref", "string", "Ethics approval reference active when the record was finalised."),
     f("rules_version", "rules_version", "string", "Version of the eligibility rules (`docs/schemas/exclusion_rules.json`) applied."),

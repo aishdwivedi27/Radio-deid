@@ -30,7 +30,8 @@ def finding_codes() -> frozenset[str]:
 
 
 def final_record_row(pending: dict[str, Any], decision: Decision) -> dict[str, Any]:
-    if decision.finding_category not in finding_codes():
+    # '' = untagged: the finding category is optional (D-069)
+    if decision.finding_category and decision.finding_category not in finding_codes():
         raise DeidError("finding_category is not in finding_categories.json")
     if not decision.reviewer_id or not decision.cohort_ref:
         raise DeidError("reviewer_id and cohort_ref are required to finalise")

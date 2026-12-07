@@ -52,9 +52,13 @@ def record_decision(
     note: str | None = None,
     checks: Mapping[str, bool] | None = None,
 ) -> None:
-    """``decision`` = approved (needs a finding category), rejected or excluded (need a reason code)."""
-    if decision == "approved" and finding_category not in finding_codes():
-        raise DeidError("a finding category from finding_categories.json is required to approve")
+    """``decision`` = approved, rejected or excluded (the last two need a reason code). The finding
+    category is optional when approving (owner, D-069): empty means not tagged; a given code must be in
+    the vocabulary."""
+    if decision == "approved":
+        finding_category = finding_category or ""
+        if finding_category and finding_category not in finding_codes():
+            raise DeidError("finding category is not in finding_categories.json")
     if decision in ("rejected", "excluded") and not reason:
         raise DeidError("a reason code is required")
     with ctx.db.transaction() as s:

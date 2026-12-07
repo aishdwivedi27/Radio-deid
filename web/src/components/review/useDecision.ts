@@ -25,10 +25,9 @@ export interface Decision {
   submit: () => Promise<string | null>; // the outcome message, or null when refused
 }
 
-export function missingFor(d: PendingDetail, ticked: Record<string, boolean>, category: string, note: string,
+export function missingFor(d: PendingDetail, ticked: Record<string, boolean>, note: string,
   viewed: Set<string>): string[] {
   const out = d.required_checks.filter((c) => !ticked[c.code]).map((c) => `Tick: ${c.label}`);
-  if (!category) out.push("Choose a finding category");
   if (d.note_required && !note.trim()) out.push("Write a note (this record has a review flag)");
   if (d.full_view_required) {
     const unseen = d.images.filter((i) => i.new && !viewed.has(i.image_id)).map((i) => i.image_id);
@@ -49,7 +48,7 @@ export function useDecision(d: PendingDetail): Decision {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const viewed = new Set([...d.viewed_full, ...opened]);
-  const missing = mode === "approve" ? missingFor(d, ticked, category, note, viewed) : reasonMissing(reason, note);
+  const missing = mode === "approve" ? missingFor(d, ticked, note, viewed) : reasonMissing(reason, note);
 
   async function submit(): Promise<string | null> {
     if (missing.length || busy) return null;

@@ -2,9 +2,9 @@
 
 Each record runs on its own (``decide.approve_record``) and gets its own result, so one failure does not
 block the others. The shared checkboxes and note apply to each record's own requirements. With no
-``finding_category`` each record's suggestion is used; an image-only record (no suggestion) then fails on its
-own. Records with a review flag (A7-I, PREGNANCY_CHECK, AGE_CHECK) are refused here: they are approved one
-by one.
+``finding_category`` each record's suggestion is used; a record with no suggestion is approved untagged
+(finding category optional, owner D-069). Records with a review flag (A7-I, PREGNANCY_CHECK, AGE_CHECK) are
+refused here: they are approved one by one.
 """
 
 from __future__ import annotations
@@ -35,9 +35,7 @@ def _one(ctx: ServiceContext, actor: Actor, record_id: str, finding_category: st
         raise AppError(409, "flagged_individual", "Records with a review flag are approved one by one.")
     if (w.row.get("qa") or {}).get("face_in_scan"):  # rules 1.3 (D-068): face acknowledged per record
         raise AppError(409, "face_individual", "Head CT/MR not defaced: approved one by one.")
-    chosen = finding_category or category.suggest(_report_text(ctx, w))
-    if chosen is None:
-        raise AppError(422, "finding_category", "No suggested finding category: choose one for this record.")
+    chosen = finding_category or category.suggest(_report_text(ctx, w)) or ""
     out = decide.approve_record(ctx, actor, record_id, w.version, chosen, ticked, note)
     return {"record_id": record_id, "status": out["status"], "version": w.version, "finding_category": chosen}
 

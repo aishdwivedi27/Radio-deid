@@ -27,7 +27,7 @@ Review = Annotated[Actor, Depends(require("records.review"))]
 
 class Approve(BaseModel):
     version: int
-    finding_category: str
+    finding_category: str = ""  # optional (D-069)
     checks: dict[str, bool] = {}
     note: str | None = None
 

@@ -17,7 +17,7 @@ interface Props {
   onSubmit: () => void;
 }
 
-// Required checkboxes, finding category and note, then Approve; or a reason and note to reject or exclude.
+// Required checkboxes, optional finding category and note, then Approve; or a reason and note to reject or exclude.
 export function ApprovalForm({ detail, options, decision: dec, onSubmit }: Props) {
   const reasons = dec.mode === "reject" ? options.reject_reasons : options.exclude_reasons;
   function submit(e: FormEvent) {
@@ -44,9 +44,9 @@ export function ApprovalForm({ detail, options, decision: dec, onSubmit }: Props
             </label>
           ))}
           <div className="field">
-            <label htmlFor="finding">Finding category</label>
+            <label htmlFor="finding">Finding category (optional)</label>
             <select id="finding" value={dec.category} onChange={(e) => dec.setCategory(e.target.value)}>
-              <option value="">Choose…</option>
+              <option value="">Not tagged</option>
               {options.finding_categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
             </select>
             {detail.finding_category_prefill ? <span className="hint">Suggested from the report.</span> : null}
