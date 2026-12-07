@@ -45,11 +45,15 @@ def _valid_as(ds: Dataset) -> str:
 
 
 def age_from(ds: Dataset) -> str:
-    """PatientAge if well formed, else computed from PatientBirthDate at StudyDate; '' when unknown."""
+    """PatientAge if well formed, else computed from PatientBirthDate at StudyDate; '' when unknown.
+
+    A birth date equal to the study date is a scanner placeholder (the field was filled with the exam date),
+    like a zero PatientAge, so it counts as missing: the age then comes from the matched report, or the record
+    gets review flag AGE_CHECK. A real day-0 newborn therefore goes to review, never straight through."""
     if age := _valid_as(ds):
         return age
     dob, sd = parse_da(ds.get("PatientBirthDate", "")), parse_da(ds.get("StudyDate", ""))
-    if dob and sd and sd >= dob:
+    if dob and sd and sd > dob:
         yrs = sd.year - dob.year - ((sd.month, sd.day) < (dob.month, dob.day))
         return f"{yrs:03d}Y"
     return ""

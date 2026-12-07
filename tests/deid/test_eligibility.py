@@ -91,6 +91,18 @@ def test_zero_patient_age_is_a_placeholder(zero: str) -> None:  # TR-ELIG-01
     assert not _screen(PatientAge=zero, BodyPartExamined="CHEST").excluded  # unknown: AGE_CHECK at review
 
 
+def test_birth_date_on_study_date_is_a_placeholder() -> None:  # TR-ELIG-01
+    """Some scanners fill PatientBirthDate with the exam date: age 0 is not evidence; the report decides."""
+    same = {"PatientAge": "000D", "PatientBirthDate": "20261207", "StudyDate": "20261207"}
+    r = _screen("Name: x\nAge/Sex: 48Y/M\nChest: normal.", BodyPartExamined="CHEST", **same)
+    assert not r.excluded and (r.age, r.age_source) == ("048Y", "report")
+    r = _screen(BodyPartExamined="CHEST", **same)
+    assert not r.excluded and r.age == ""  # unknown: AGE_CHECK at review
+    assert review_flags([make_ds(patient_id=PID, **same)]) == ["AGE_CHECK"]
+    r = _screen("Age: 12\n", **same)
+    assert r.reason == "AGE_UNDER_18" and r.evidence == "age 012Y from report"
+
+
 def test_t3_pelvic_us_report_lmp() -> None:  # T3, TR-ELIG-02
     r = _screen("USG PELVIS. LMP 12 days ago.", modality="US", BodyPartExamined="PELVIS")
     assert r.reason == "OB_PELVIC_US" and r.evidence == "BodyPartExamined contains PELVIS"
