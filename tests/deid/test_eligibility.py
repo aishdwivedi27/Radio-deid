@@ -40,7 +40,7 @@ def test_t1_under_18() -> None:  # T1, TR-ELIG-01
 
 def test_t2_age_unknown_goes_to_review() -> None:  # T2 (rules 1.1, D-067), TR-ELIG-01, TR-REV-02
     r = _screen(PatientAge=None, BodyPartExamined="CHEST")
-    assert not r.excluded and r.age == "" and r.rules_version == "1.1"
+    assert not r.excluded and r.age == ""
     assert review_flags([make_ds(PatientAge=None, patient_id=PID)]) == ["AGE_CHECK"]
     assert review_flags([make_ds(PatientAge="048Y", patient_id=PID)]) == []
 
@@ -120,8 +120,8 @@ def test_t7_sensitive_referral() -> None:  # T7, TR-ELIG-06
 @pytest.mark.parametrize(
     ("kw", "evidence_part"),
     [
-        ({"modality": "CT", "BodyPartExamined": "HEAD"}, "BodyPartExamined contains HEAD"),
-        ({"modality": "CT", "StudyDescription": "CBCT MAXILLA"}, "contains"),
+        ({"modality": "CT", "BodyPartExamined": "FACE"}, "BodyPartExamined contains FACE"),
+        ({"modality": "MR", "StudyDescription": "MRI ORBIT"}, "StudyDescription contains ORBIT"),
         ({"modality": "DX", "StudyDescription": "LATERAL CEPHALOGRAM"}, "cephalogram"),
         ({"modality": "PX", "StudyDescription": "LAT SKULL VIEW"}, "lateral dental"),
     ],
@@ -193,8 +193,23 @@ def test_t4_pregnancy_check_flag() -> None:  # T4 (library part), TR-ELIG-03
     assert flags(modality="CT", PatientSex="F", PatientAge="030Y", BodyPartExamined="ABDOMEN") == []
 
 
-def test_cone_beam_wording_alone_not_face_bearing() -> (
-    None
-):  # TR-ELIG-07 (owner 6 Oct 2026: CBCT keyword only)
+@pytest.mark.parametrize(
+    ("kw", "deface"),
+    [
+        ({"modality": "CT", "BodyPartExamined": "HEAD"}, "BodyPartExamined contains HEAD (Modality CT)"),
+        ({"modality": "MR", "StudyDescription": "BRAIN"}, "StudyDescription contains BRAIN (Modality MR)"),
+        ({"modality": "CT", "StudyDescription": "CT PNS"}, "StudyDescription contains PNS (Modality CT)"),
+        ({"modality": "CT", "BodyPartExamined": "HEAD", "StudyDescription": "CBCT FULL MOUTH"}, ""),
+        ({"modality": "CT", "StudyDescription": "CBCT MAXILLA"}, ""),
+        ({"modality": "DX", "BodyPartExamined": "SKULL"}, ""),  # 2D X-ray: no face surface to rebuild
+        ({"modality": "CT", "BodyPartExamined": "CHEST"}, ""),
+    ],
+)
+def test_head_ct_mr_is_defaced_not_excluded(kw: dict[str, str], deface: str) -> None:  # rules 1.2, D-067
+    r = _screen(**kw)
+    assert not r.excluded and r.deface == deface and r.rules_version == "1.2"
+
+
+def test_cbct_allowed() -> None:  # TR-ELIG-07 (owner 7 Dec 2026, D-067: CBCT allowed without defacing)
+    assert not _screen(modality="DX", StudyDescription="CBCT IMPLANT PLANNING").excluded
     assert not _screen(modality="DX", StudyDescription="CONE BEAM IMPLANT PLANNING").excluded
-    assert _screen(modality="DX", StudyDescription="CBCT IMPLANT PLANNING").reason == "FACE_BEARING"

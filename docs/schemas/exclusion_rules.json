@@ -1,5 +1,5 @@
 {
-  "rules_version": "1.1",
+  "rules_version": "1.2",
   "description": "Eligibility screen rules (docs/SPEC.md \u00a76.4). Case-insensitive; evaluated in order; first match recorded. Adding a rule or keyword is always allowed; removing or narrowing needs an ec_amendment_ref (docs/RULES_CHANGES.md). Keyword lists are starter lists to confirm against the centre's report templates.",
   "rules": [
     {
@@ -154,25 +154,36 @@
         "ProtocolName"
       ],
       "keywords": [
-        "HEAD",
-        "BRAIN",
-        "SKULL",
-        "NECK",
         "FACE",
-        "SINUS",
-        "ORBIT",
-        "PNS",
-        "TMJ",
-        "DENTAL",
-        "MANDIBLE",
-        "MAXILLA",
-        "CBCT"
+        "ORBIT"
       ],
       "also": [
-        "any CBCT study",
-        "DX/PX dental with LAT, CEPH or CEPHALO"
+        "DX/CR/PX cephalogram (CEPH, CEPHALO)",
+        "PX dental with LAT or LATERAL"
       ],
-      "action": "quarantine"
+      "action": "quarantine",
+      "deface": {
+        "modalities": [
+          "CT",
+          "MR"
+        ],
+        "keywords": [
+          "HEAD",
+          "BRAIN",
+          "SKULL",
+          "NECK",
+          "SINUS",
+          "PNS",
+          "TMJ",
+          "DENTAL",
+          "MANDIBLE",
+          "MAXILLA"
+        ],
+        "exempt_keywords": [
+          "CBCT"
+        ],
+        "note": "rules 1.2 (D-067): head-region CT/MR is not excluded; it is defaced before release (TR-DEID-12). CBCT is allowed without defacing (owner). Same fields as the rule."
+      }
     },
     {
       "order": 11,

@@ -59,3 +59,17 @@ def test_truncated_series_number_noted(tmp_path: Path, key: bytes) -> None:  # T
     assert rec.status == "awaiting_review" and rec.notes["ID_TRUNCATED"] == 1
     row = rec.image_rows[0]
     assert row["image_id"].endswith("-2345-000001") and row["series_number"] == 12345
+
+
+def test_head_ct_held_until_defaced(tmp_path: Path, key: bytes) -> None:  # rules 1.2 (D-067), TR-DEID-12
+    """Head CT is no longer excluded, but it is never released undefaced: it stops at auto-QA."""
+    write_study(tmp_path / "in", modality="CT", BodyPartExamined="HEAD")
+    rec = process_study(_group(tmp_path / "in"), None, key, DeidSettings(ocr_enabled=False), tmp_path / "p")
+    assert rec.screen and not rec.screen.excluded
+    assert rec.status == "auto_qa_failed" and "DEFACE_REQUIRED" in [f.check for f in rec.findings]
+
+
+def test_cbct_released_without_defacing(tmp_path: Path, key: bytes) -> None:  # D-067 (owner: CBCT allowed)
+    write_study(tmp_path / "in", modality="CT", BodyPartExamined="HEAD", StudyDescription="CBCT FULL MOUTH")
+    rec = process_study(_group(tmp_path / "in"), None, key, DeidSettings(ocr_enabled=False), tmp_path / "p")
+    assert rec.status == "awaiting_review", [str(f) for f in rec.findings]

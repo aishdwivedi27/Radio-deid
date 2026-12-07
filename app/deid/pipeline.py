@@ -269,6 +269,8 @@ def _build(
     part = _report_part(tmp, rec, image_ids, src, ids, s, prior)
     write_preview(tmp / f"{new_ids[len(new_ids) // 2]}.dcm", tmp / f"{rec.record_id}_preview.png")
     rec.findings = a_checks.check_deid(tmp, ids, imgs.remaining)
+    if screen_result.deface:  # rules 1.2 (D-067): never released undefaced; defacing is TR-DEID-12
+        rec.findings.append(Finding("DEFACE_REQUIRED", "head CT/MR must be defaced before release"))
     not_applicable = ({"A4"} if not part.present else set()) | ({"A7"} if not imgs.ocr_used else set())
     inputs = RecordInputs(
         rec.record_id,

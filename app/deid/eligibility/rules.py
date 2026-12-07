@@ -126,13 +126,12 @@ def _flag_or_keywords(study: Study, rule: Rule, ctx: ScreenContext) -> str | Non
 
 
 def _face(study: Study, rule: Rule, ctx: ScreenContext) -> str | None:
-    """CT/MR head and neck by keyword; any CBCT; cephalograms (interpretation of the rule's ``also`` text)."""
+    """CT/MR whose face is the subject (FACE, ORBIT) by keyword; cephalograms and lateral dental views
+    (interpretation of the rule's ``also`` text). Since rules 1.2 head-region CT/MR is defaced instead
+    (``deface_evidence``) and CBCT is allowed (D-067)."""
     mod = ",".join(sorted(study.modalities))
     if study.modalities & set(rule.get("modalities", [])) and (hit := _keyword_hit(study, rule)):
         return ev.face(mod, hit)
-    cbct = {**rule, "keywords": ["CBCT"], "match": "word"}  # owner 6 Oct 2026: CBCT keyword only
-    if hit := _keyword_hit(study, cbct):
-        return ev.face(mod, f"CBCT: {hit}")
     ceph = {**rule, "keywords": ["CEPH", "CEPHALO"], "match": "prefix"}
     if study.modalities & {"DX", "CR", "PX"} and (hit := _keyword_hit(study, ceph)):
         return ev.face(mod, f"cephalogram: {hit}")
@@ -140,6 +139,21 @@ def _face(study: Study, rule: Rule, ctx: ScreenContext) -> str | None:
     if "PX" in study.modalities and (hit := _keyword_hit(study, lat)):
         return ev.face(mod, f"lateral dental: {hit}")
     return None
+
+
+def deface_evidence(study: Study, rules: dict[str, Any]) -> str:
+    """Why a study must be defaced before release ('' when not): head-region CT/MR by keyword, unless a
+    CBCT keyword is present (rules 1.2, D-067; TR-DEID-12). Read from the FACE_BEARING rule's ``deface``."""
+    for rule in rules["rules"]:
+        spec = rule.get("deface")
+        if not spec or not study.modalities & set(spec["modalities"]):
+            continue
+        fields = {"fields": rule.get("fields", [])}
+        if _keyword_hit(study, {**fields, "keywords": spec.get("exempt_keywords", []), "match": "word"}):
+            return ""
+        if hit := _keyword_hit(study, {**fields, "keywords": spec["keywords"], "match": "word"}):
+            return ev.face(",".join(sorted(study.modalities)), hit)
+    return ""
 
 
 CHECKS: dict[str, Callable[[Study, Rule, ScreenContext], str | None]] = {
@@ -176,7 +190,12 @@ def screen(
     age, age_src = study.age()
     if not matches:
         return ScreenResult(
-            excluded=False, consent_basis=basis, rules_version=version, age=age, age_source=age_src
+            excluded=False,
+            consent_basis=basis,
+            rules_version=version,
+            age=age,
+            age_source=age_src,
+            deface=deface_evidence(study, rules),
         )
     rule_id, reason, found = matches[0]
     return ScreenResult(

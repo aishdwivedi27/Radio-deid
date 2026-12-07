@@ -83,6 +83,7 @@ class ScreenResult:
     rules_version: str = ""
     age: str = ""  # AS value the screen used ('' = unknown, review flag AGE_CHECK); memory only, never logged
     age_source: str = ""  # PatientAge | PatientBirthDate | report
+    deface: str = ""  # evidence when head-region CT/MR must be defaced before release (rules 1.2, D-067)
 
 
 @dataclass(frozen=True)
