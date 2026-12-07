@@ -81,6 +81,8 @@ class ScreenResult:
     other_matches: tuple[str, ...] = ()
     consent_basis: Literal["waiver", "consent_flag"] = "waiver"
     rules_version: str = ""
+    age: str = ""  # AS value the screen used ('' = unknown, review flag AGE_CHECK); memory only, never logged
+    age_source: str = ""  # PatientAge | PatientBirthDate | report
 
 
 @dataclass(frozen=True)

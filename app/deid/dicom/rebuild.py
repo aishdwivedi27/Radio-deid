@@ -44,6 +44,7 @@ class RebuildContext:
     method: str  # DeidentificationMethod value
     masked: bool = False  # pixels were changed by OCR masking
     mask_verified: bool = False  # re-OCR found no text (BurnedInAnnotation may become NO)
+    report_age: str = ""  # age from the matched report when the header has none (rules 1.1, D-067)
 
 
 def _valid_spacing(el: DataElement) -> bool:
@@ -123,7 +124,7 @@ def build_dataset(src: Dataset, policy: Policy, ctx: RebuildContext) -> Dataset:
     for kw, handling in policy.handling.items():
         if kw in src:
             _copy_one(out, src, kw, handling, policy, ctx)
-    age = cap_age(age_from(src), ctx.age_cap)
+    age = cap_age(age_from(src) or ctx.report_age, ctx.age_cap)
     if age and "PatientAge" in policy.handling:
         out.PatientAge = age
     for kw in policy.generated:

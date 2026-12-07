@@ -35,8 +35,13 @@ def iso_date(da: str | None, mode: str) -> str:
 
 
 def _valid_as(ds: Dataset) -> str:
+    """Well-formed, non-zero PatientAge. A zero age (000D, 000W, 000M, 000Y) is a scanner placeholder for an
+    unfilled field, so it is treated as missing and the age comes from PatientBirthDate, then the matched
+    report; with neither the record gets review flag AGE_CHECK. A real newborn is still caught by the
+    birth date."""
     age = str(ds.get("PatientAge", "") or "").strip().upper()
-    return age if _AS.fullmatch(age) else ""
+    m = _AS.fullmatch(age)
+    return age if m and int(m.group(1)) > 0 else ""
 
 
 def age_from(ds: Dataset) -> str:

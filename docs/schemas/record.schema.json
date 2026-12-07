@@ -235,8 +235,8 @@
     },
     "age_band": {
       "type": "string",
-      "pattern": "^([0-8][05]-[0-8][49]|90\\+)$",
-      "description": "5-year band from the capped age (SPEC §5.2)"
+      "pattern": "^(([0-8][05]-[0-8][49]|90\\+))?$",
+      "description": "5-year band from the capped age (SPEC §5.2); empty when no age was found and the reviewer confirmed an adult (AGE_CHECK, rules 1.1, D-067)"
     },
     "finding_category": {
       "type": "string",

@@ -1,5 +1,5 @@
 {
-  "rules_version": "1.0",
+  "rules_version": "1.1",
   "description": "Eligibility screen rules (docs/SPEC.md \u00a76.4). Case-insensitive; evaluated in order; first match recorded. Adding a rule or keyword is always allowed; removing or narrowing needs an ec_amendment_ref (docs/RULES_CHANGES.md). Keyword lists are starter lists to confirm against the centre's report templates.",
   "rules": [
     {
@@ -36,13 +36,16 @@
       "order": 6,
       "reason": "AGE_UNDER_18",
       "type": "age",
-      "condition": "age_at_study < 18"
+      "condition": "age_at_study < 18 (PatientAge, else PatientBirthDate at StudyDate, else the age in the matched report)"
     },
     {
       "order": 6,
       "reason": "AGE_UNKNOWN",
       "type": "age",
-      "condition": "no usable PatientAge or PatientBirthDate"
+      "condition": "no usable PatientAge (a zero age such as 000D counts as missing), PatientBirthDate or age in the matched report",
+      "action": "review_flag",
+      "review_flag": "AGE_CHECK",
+      "note": "rules 1.1 (D-067): not an exclusion; the record goes to review and the reviewer must confirm the patient is 18 or over"
     },
     {
       "order": 7,

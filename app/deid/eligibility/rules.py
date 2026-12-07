@@ -17,6 +17,7 @@ from pydicom.dataset import Dataset
 
 from app.deid.dicom.dates import age_from, age_source, age_years
 from app.deid.eligibility import evidence as ev
+from app.deid.eligibility.report_age import age_from_report
 from app.deid.identifiers import parse_da
 from app.deid.schemas import load_exclusion_rules
 from app.deid.types import DeidError, ScreenContext, ScreenResult
@@ -24,6 +25,7 @@ from app.deid.types import DeidError, ScreenContext, ScreenResult
 SYNTHETIC_INSTITUTION = "SYNTHETIC-DEMO"
 SYNTHETIC_PREFIX = "DEMO-"
 ADULT_AGE = 18
+AGE_CHECK = "AGE_CHECK"
 Rule = dict[str, Any]
 
 
@@ -45,9 +47,12 @@ class Study:
         return [str(d.get(field, "") or "") for d in self.headers if d.get(field)]
 
     def age(self) -> tuple[str, str]:
+        """(AS value, source): PatientAge, else PatientBirthDate, else the matched report (rules 1.1)."""
         for d in self.headers:
             if a := age_from(d):
                 return a, age_source(d)
+        if a := age_from_report(self.report):
+            return a, "report"
         return "", ""
 
 
@@ -148,6 +153,7 @@ CHECKS: dict[str, Callable[[Study, Rule, ScreenContext], str | None]] = {
     "keywords_quarantine": _face,
 }
 IMAGE_LEVEL = "image"
+REVIEW_FLAG = "review_flag"
 
 
 def screen(
@@ -157,8 +163,8 @@ def screen(
     study = Study(headers, report_text, patient_code)
     matches: list[tuple[str, str, str]] = []  # (rule_id, reason, evidence)
     for rule in rules["rules"]:
-        if rule["type"] == IMAGE_LEVEL:
-            continue
+        if rule["type"] == IMAGE_LEVEL or rule.get("action") == REVIEW_FLAG:
+            continue  # image-level rules run per image; review-flag rules raise a flag (review_flags)
         check = CHECKS.get(rule["type"])
         if check is None:
             raise DeidError("exclusion_rules.json has a rule type this version cannot evaluate")
@@ -167,8 +173,11 @@ def screen(
     after_cutoff = bool(ctx.waiver_cutoff and study.study_date and study.study_date > ctx.waiver_cutoff)
     basis: Literal["waiver", "consent_flag"] = "consent_flag" if after_cutoff else "waiver"
     version = str(rules["rules_version"])
+    age, age_src = study.age()
     if not matches:
-        return ScreenResult(excluded=False, consent_basis=basis, rules_version=version)
+        return ScreenResult(
+            excluded=False, consent_basis=basis, rules_version=version, age=age, age_source=age_src
+        )
     rule_id, reason, found = matches[0]
     return ScreenResult(
         excluded=True,
@@ -178,6 +187,8 @@ def screen(
         other_matches=tuple(m[0] for m in matches[1:]),
         consent_basis=basis,
         rules_version=version,
+        age=age,
+        age_source=age_src,
     )
 
 
@@ -186,15 +197,18 @@ _DESCRIPTIVE = ("BodyPartExamined", "StudyDescription", "SeriesDescription", "Pr
 PREGNANCY_AGES = range(18, 56)
 
 
-def review_flags(headers: Sequence[Dataset]) -> list[str]:
+def review_flags(headers: Sequence[Dataset], report_text: str | None = None) -> list[str]:
     """Flags that make a reviewer checkbox mandatory (SPEC §6.3; TR-ELIG-03, TR-REV-02).
 
+    AGE_CHECK: no age in the header or the matched report (rules 1.1, D-067; "Patient is 18 or over").
     PREGNANCY_CHECK: abdominal ultrasound, female, age 18-55 ("No pregnancy visible" must be ticked).
     """
-    study = Study(headers, None, "")
+    study = Study(headers, report_text, "")
+    age = study.age()[0]
+    flags = [AGE_CHECK] if not age else []
     female = any(str(d.get("PatientSex", "")).upper() == "F" for d in headers)
-    years = age_years(study.age()[0])
+    years = age_years(age)
     abdominal = any(_ABDOMEN.search(v) for f in _DESCRIPTIVE for v in study.field_values(f))
     if "US" in study.modalities and female and years in PREGNANCY_AGES and abdominal:
-        return ["PREGNANCY_CHECK"]
-    return []
+        flags.append("PREGNANCY_CHECK")
+    return flags

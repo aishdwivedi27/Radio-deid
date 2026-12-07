@@ -2,7 +2,7 @@
 
 Pure: computed from the pending record row and its review flags, so the review queue and the approve action
 use the same list. Approval is refused until every required box is ticked; a note is required whenever a
-review flag is present (A7-I, PREGNANCY_CHECK or any flag added later).
+review flag is present (A7-I, PREGNANCY_CHECK, AGE_CHECK or any flag added later).
 """
 
 from __future__ import annotations
@@ -13,9 +13,11 @@ from typing import Any
 
 A7_INTERIOR = "A7-I"
 PREGNANCY_CHECK = "PREGNANCY_CHECK"
+AGE_CHECK = "AGE_CHECK"  # no age in the header or the matched report (rules 1.1, D-067)
 NO_REPORT_BANNER = "No report — report-based exclusion rules were not applied."
 
 CHECK_LABELS: dict[str, str] = {
+    "patient_is_adult": "Patient is 18 or over (no age in the header or the report)",
     "no_pregnancy_visible": "No pregnancy visible",
     "no_face_visible": "No face visible",
     "no_sensitive_context": "No recognisable person, medico-legal or sensitive context noticed",
@@ -40,7 +42,7 @@ class Requirements:
 
 def requirements(row: Mapping[str, Any], flags: Sequence[str]) -> Requirements:
     modalities = {str(m).upper() for m in row.get("modalities") or []}
-    checks: list[str] = []
+    checks: list[str] = ["patient_is_adult"] if AGE_CHECK in flags else []
     if PREGNANCY_CHECK in flags:
         checks.append("no_pregnancy_visible")
     if modalities & FACE_MODALITIES:

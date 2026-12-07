@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from app.deid.eligibility.report_age import age_from_report
 from app.deid.eligibility.rules import review_flags, screen
 from app.deid.pseudonyms import patient_code
 from app.deid.types import DeidError, DeidSettings, ScreenContext
@@ -37,14 +38,57 @@ def test_t1_under_18() -> None:  # T1, TR-ELIG-01
     )
 
 
-def test_t2_age_unknown() -> None:  # T2, TR-ELIG-01
-    r = _screen(PatientAge=None)
-    assert r.reason == "AGE_UNKNOWN" and r.evidence.startswith("age unknown")
+def test_t2_age_unknown_goes_to_review() -> None:  # T2 (rules 1.1, D-067), TR-ELIG-01, TR-REV-02
+    r = _screen(PatientAge=None, BodyPartExamined="CHEST")
+    assert not r.excluded and r.age == "" and r.rules_version == "1.1"
+    assert review_flags([make_ds(PatientAge=None, patient_id=PID)]) == ["AGE_CHECK"]
+    assert review_flags([make_ds(PatientAge="048Y", patient_id=PID)]) == []
+
+
+def test_age_from_matched_report() -> None:  # rules 1.1 (D-067), TR-ELIG-01
+    report = "Name: x\nAge/Sex: 48Y/M\nChest: normal."
+    r = _screen(report, PatientAge="000D", BodyPartExamined="CHEST")
+    assert not r.excluded and (r.age, r.age_source) == ("048Y", "report")
+    assert review_flags([make_ds(PatientAge=None, patient_id=PID)], report) == []
+    r = _screen("Age: 16 Yrs\nChest: normal.", PatientAge=None)
+    assert r.reason == "AGE_UNDER_18" and r.evidence == "age 016Y from report"
+    r = _screen("Age: 30\n", PatientAge="016Y")  # the header wins over the report
+    assert r.reason == "AGE_UNDER_18" and r.evidence == "age 016Y from PatientAge"
+
+
+@pytest.mark.parametrize(
+    ("text", "age"),
+    [
+        ("Age: 48", "048Y"),
+        ("AGE : 48 Yrs", "048Y"),
+        ("Age/Sex: 48 M", "048Y"),  # a bare M is male, never months
+        ("Sex/Age: F/62Y", "062Y"),
+        ("Patient 48Y/F", "048Y"),
+        ("Age: 3 months", "003M"),
+        ("Age: 10 days", "010D"),
+        ("Age: 0", ""),
+        ("no age here", ""),
+        ("\n" * 12 + "Age: 48", ""),  # findings below the details block are never read
+        ("Findings: a 3 year old fracture", ""),
+    ],
+)
+def test_report_age_patterns(text: str, age: str) -> None:  # TR-ELIG-01
+    assert age_from_report(text) == age
 
 
 def test_age_from_birth_date() -> None:  # TR-ELIG-01
     r = _screen(PatientAge=None, PatientBirthDate="20100101", StudyDate="20260901")
     assert r.reason == "AGE_UNDER_18" and r.evidence == "age 016Y from PatientBirthDate"
+
+
+@pytest.mark.parametrize("zero", ["000D", "000W", "000M", "000Y"])
+def test_zero_patient_age_is_a_placeholder(zero: str) -> None:  # TR-ELIG-01
+    """A scanner that leaves the age unfilled writes 000D; the birth date decides, else AGE_UNKNOWN."""
+    r = _screen(PatientAge=zero, PatientBirthDate="19780301", StudyDate="20260901", BodyPartExamined="CHEST")
+    assert not r.excluded
+    r = _screen(PatientAge=zero, PatientBirthDate="20260825", StudyDate="20260901")
+    assert r.reason == "AGE_UNDER_18" and r.evidence == "age 000Y from PatientBirthDate"  # real newborn
+    assert not _screen(PatientAge=zero, BodyPartExamined="CHEST").excluded  # unknown: AGE_CHECK at review
 
 
 def test_t3_pelvic_us_report_lmp() -> None:  # T3, TR-ELIG-02

@@ -90,6 +90,7 @@ def _process_images(
     out_dir: Path,
     ids_out: tuple[str, str],
     prior: PriorVersion | None = None,
+    report_age: str = "",
 ) -> tuple[_Images, ps.ImageIdAllocator]:
     rid, pcode = ids_out
     imgs, alloc = _Images(), ps.ImageIdAllocator(rid)
@@ -123,6 +124,7 @@ def _process_images(
             method,
             masked=regions > 0,
             mask_verified=remaining == 0,
+            report_age=report_age,
         )
         out = build_dataset(ds, policy_for(triage.modality(ds)), ctx)
         target = out_dir / f"{image_id}.dcm"
@@ -250,7 +252,8 @@ def _build(
     ids = collect(headers)
     mods = frozenset(str(h.get("Modality", "")).upper() for h in headers)
     ids_out = (rec.record_id, rec.patient_code)
-    imgs, alloc = _process_images(group, key, s, ids, mods, tmp, ids_out, prior)
+    report_age = screen_result.age if screen_result.age_source == "report" else ""
+    imgs, alloc = _process_images(group, key, s, ids, mods, tmp, ids_out, prior, report_age)
     rec.notes["ID_TRUNCATED"] = alloc.truncated
     rec.excluded_images = imgs.excluded + (prior.excluded if prior else Counter())
     if not imgs.rows or imgs.first is None:
@@ -285,7 +288,7 @@ def _build(
     rec.image_rows = list(imgs.rows)
     rec.redactions = dict(part.redactions or {})
     rec.ocr_regions = sum(int(r["ocr_regions"]) for r in imgs.rows)
-    rec.review_flags = (["A7-I"] if imgs.interior else []) + review_flags(headers)
+    rec.review_flags = (["A7-I"] if imgs.interior else []) + review_flags(headers, src.text if src else None)
     planned = c_checks.status([], part.present)
     rec.record_row = record_row(inputs, a_checks.status(rec.findings, not_applicable), planned)
     write_record_json(tmp, rec.record_row)

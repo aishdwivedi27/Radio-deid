@@ -37,7 +37,7 @@ def _t28_input(root: Path) -> None:
     write_study(root / "us", n=1, patient_id="DEMO-R-3", accession="ACC-R3", modality="US",
                 StudyDescription="USG OBSTETRIC")  # fmt: skip
     write_study(
-        root / "head", n=2, patient_id="DEMO-R-4", accession="ACC-R4", modality="CT", BodyPartExamined="HEAD"
+        root / "head", n=2, patient_id="DEMO-R-4", accession="ACC-R4", modality="CT", BodyPartExamined="FACE"
     )
     for i in (5, 6, 7):
         write_study(root / f"ok{i}", n=1, patient_id=f"DEMO-R-{i}", accession=f"ACC-R{i}")
@@ -48,10 +48,12 @@ def test_t28_skip_list_and_reconciliation(site: Site) -> None:
     job_id = _start(site, site.inbox / "t28")
     body = site.clients["operator"].get(f"/api/jobs/{job_id}").json()
     assert body["status"] == "finished" and body["balanced"]
-    assert body["by_reason"] == {"AGE_UNDER_18": 1, "AGE_UNKNOWN": 1, "FACE_BEARING": 1, "OB_PELVIC_US": 1}
-    assert body["counts"]["awaiting_review"] == 3
+    assert body["by_reason"] == {"AGE_UNDER_18": 1, "FACE_BEARING": 1, "OB_PELVIC_US": 1}
+    assert body["counts"]["awaiting_review"] == 4  # the no-age study goes to review (rules 1.1, D-067)
+    flags = [p["review_flags"] for p in site.clients["reviewer"].get("/api/pending").json()]
+    assert sorted(flags) == [[], [], [], ["AGE_CHECK"]]
     rows = site.clients["custodian"].get(f"/api/jobs/{job_id}/exclusions").json()["rows"]
-    assert len(rows) == 4
+    assert len(rows) == 3
     by_reason = {r["reason"]: r for r in rows}
     assert by_reason["AGE_UNDER_18"]["source_path"] == PLANTED
     assert by_reason["AGE_UNDER_18"]["evidence"] == "age 016Y from PatientAge"
@@ -62,7 +64,8 @@ def test_t28_skip_list_and_reconciliation(site: Site) -> None:
             assert planted not in r["evidence"]
     recon = _recon(site, job_id)
     assert recon["TOTAL"]["studies_found"] == "7" and recon["TOTAL"]["balanced"] == "yes"
-    assert recon["TOTAL"]["AGE_UNDER_18"] == "1" and recon["TOTAL"]["skipped"] == "4"
+    assert recon["TOTAL"]["AGE_UNDER_18"] == "1" and recon["TOTAL"]["skipped"] == "3"
+    assert "AGE_UNKNOWN" not in recon["TOTAL"]  # a review flag, not an exclusion column
     assert all(r["balanced"] == "yes" for r in recon.values())
     path = secure_files.exclusions_path(site.ctx, job_id)
     assert path.is_relative_to(site.ctx.paths.secure_dir)
@@ -100,7 +103,7 @@ def test_t29_spot_check_and_no_path_outside_secure(site: Site, caplog: pytest.Lo
     assert site.clients["operator"].get(f"/api/jobs/{job_id}/exclusions").status_code == 403
     audit = cus.get("/api/audit", params={"limit": 500}).json()
     verified = [a for a in audit if a["action"] == "exclusion.verified"]
-    assert len(verified) == 4
+    assert len(verified) == 3
     assert PLANTED not in json.dumps(audit) and str(site.inbox) not in json.dumps(verified)
     assert _scan_outside_secure(site, PLANTED) == []
     assert PLANTED not in caplog.text

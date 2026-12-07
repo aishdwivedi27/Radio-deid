@@ -3,7 +3,8 @@
 Each record runs on its own (``decide.approve_record``) and gets its own result, so one failure does not
 block the others. The shared checkboxes and note apply to each record's own requirements. With no
 ``finding_category`` each record's suggestion is used; an image-only record (no suggestion) then fails on its
-own. Records with a review flag (A7-I, PREGNANCY_CHECK) are refused here: they are approved one by one.
+own. Records with a review flag (A7-I, PREGNANCY_CHECK, AGE_CHECK) are refused here: they are approved one
+by one.
 """
 
 from __future__ import annotations

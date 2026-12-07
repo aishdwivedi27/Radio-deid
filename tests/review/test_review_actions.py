@@ -113,6 +113,20 @@ def test_t4_pregnancy_check_blocks_until_ticked(site: Site, monkeypatch: pytest.
     assert rev.post(f"/api/pending/{rid}/approve", json=body).status_code == 200
 
 
+def test_age_check_blocks_until_adult_confirmed(site: Site) -> None:  # rules 1.1 (D-067), TR-REV-02
+    rid = _one(site, "noage", PatientAge=None, BodyPartExamined="CHEST")
+    rev = site.clients["reviewer"]
+    d = rev.get(f"/api/pending/{rid}").json()
+    assert d["review_flags"] == ["AGE_CHECK"] and d["note_required"]
+    assert [c["code"] for c in d["required_checks"]][0] == "patient_is_adult"
+    body = {"version": d["version"], "finding_category": "NORMAL",
+            "checks": {"no_sensitive_context": True}, "note": "Adult on the images."}  # fmt: skip
+    r = rev.post(f"/api/pending/{rid}/approve", json=body)
+    assert r.status_code == 422 and "patient_is_adult" in r.json()["message"]
+    body["checks"]["patient_is_adult"] = True
+    assert rev.post(f"/api/pending/{rid}/approve", json=body).status_code == 200
+
+
 def test_t24_a7i_needs_pixel_check_note_and_full_view(site: Site) -> None:  # T24 review part
     rid = _one(site, "a7")
     with site.ctx.db.transaction() as s:  # flag raised by the OCR stage (tests/deid/test_ocr_mask.py T24)

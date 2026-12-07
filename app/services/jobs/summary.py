@@ -30,9 +30,14 @@ def pending_link(record_id: str) -> str:
 
 
 def study_reasons() -> tuple[str, ...]:
-    """Study-level reason codes in rule order (image-level reasons, order 11, go to images_excluded)."""
+    """Study-level reason codes in rule order (image-level reasons, order 11, go to images_excluded).
+    Review-flag rules (AGE_UNKNOWN since rules 1.1) exclude nothing, so they have no column."""
     rules = load_exclusion_rules()["rules"]
-    return tuple(r["reason"] for r in sorted(rules, key=lambda r: r["order"]) if int(r["order"]) < 11)
+    return tuple(
+        r["reason"]
+        for r in sorted(rules, key=lambda r: r["order"])
+        if int(r["order"]) < 11 and r.get("action") != "review_flag"
+    )
 
 
 def reconciliation_columns() -> tuple[str, ...]:
