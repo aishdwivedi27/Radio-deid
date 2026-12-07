@@ -20,6 +20,9 @@ CHECK_LABELS: dict[str, str] = {
     "patient_is_adult": "Patient is 18 or over (no age in the header or the report)",
     "no_pregnancy_visible": "No pregnancy visible",
     "no_face_visible": "No face visible",
+    "face_released_as_scanned": (
+        "Face may be present: head scan not defaced, released as scanned under the centre's responsibility"
+    ),
     "no_sensitive_context": "No recognisable person, medico-legal or sensitive context noticed",
     "pixels_checked": "Pixels checked: no identifying text remains",
 }
@@ -45,7 +48,9 @@ def requirements(row: Mapping[str, Any], flags: Sequence[str]) -> Requirements:
     checks: list[str] = ["patient_is_adult"] if AGE_CHECK in flags else []
     if PREGNANCY_CHECK in flags:
         checks.append("no_pregnancy_visible")
-    if modalities & FACE_MODALITIES:
+    if (row.get("qa") or {}).get("face_in_scan"):  # rules 1.3 (D-068): acknowledged, not denied
+        checks.append("face_released_as_scanned")
+    elif modalities & FACE_MODALITIES:
         checks.append("no_face_visible")
     checks.append("no_sensitive_context")
     if A7_INTERIOR in flags:

@@ -48,6 +48,15 @@ def test_head_ct_reaches_review_with_face_mark(site: Site) -> None:  # rules 1.3
     d = site.clients["reviewer"].get(f"/api/pending/{rid}").json()
     assert d["state"] == "awaiting_review" and d["face_in_scan"] is True
     assert "CENTRE_DECISION" not in d["review_flags"]
+    codes = [c["code"] for c in d["required_checks"]]
+    assert "face_released_as_scanned" in codes and "no_face_visible" not in codes  # owner, D-068
+    batch = {"record_ids": [rid], "finding_category": "NORMAL", "checks": {"no_sensitive_context": True}}
+    out = site.clients["reviewer"].post("/api/pending/approve-batch", json=batch).json()
+    assert out["results"][0]["code"] == "face_individual"
+    body = _approve_body(site, rid)
+    body["checks"]["face_released_as_scanned"] = False
+    r = site.clients["reviewer"].post(f"/api/pending/{rid}/approve", json=body)
+    assert r.status_code == 422 and "face_released_as_scanned" in r.json()["message"]
     r = site.clients["reviewer"].post(f"/api/pending/{rid}/approve", json=_approve_body(site, rid))
     assert r.status_code == 200, r.text
     row = json.loads((site.ctx.paths.output_root / "records.jsonl").read_bytes().splitlines()[-1])

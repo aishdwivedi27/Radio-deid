@@ -33,6 +33,8 @@ def _one(ctx: ServiceContext, actor: Actor, record_id: str, finding_category: st
     w = decide.waiting(ctx, record_id)
     if w.flags:
         raise AppError(409, "flagged_individual", "Records with a review flag are approved one by one.")
+    if (w.row.get("qa") or {}).get("face_in_scan"):  # rules 1.3 (D-068): face acknowledged per record
+        raise AppError(409, "face_individual", "Head CT/MR not defaced: approved one by one.")
     chosen = finding_category or category.suggest(_report_text(ctx, w))
     if chosen is None:
         raise AppError(422, "finding_category", "No suggested finding category: choose one for this record.")
