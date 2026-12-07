@@ -78,6 +78,10 @@ def test_ethics_view_is_custodian_only_and_shows_history(staffed: Staffed) -> No
     after = cust.get("/api/ethics/approval").json()
     assert after["preapproval"] is False and after["active"]["approval_ref"] == "EC-DEMO-001"
     assert after["active"]["ec_amendment_refs"] == [] and len(after["history"]) == 1
+    active = after["active"]
+    assert active["attested"] is True and active["approval_date"] == "2026-09-01"
+    assert active["expiry_date"] is None and active["cohort_cap"] is None  # CR-02: nothing else stored
+    assert "hard copy" in after["attestation"]
     assert after["usage"] == {"studies": 0, "images": 0}
     for role in ("admin", "operator", "reviewer", "auditor"):
         assert clients[role].get("/api/ethics/approval").status_code == 403
@@ -96,7 +100,7 @@ def test_list_versions_carry_counts_only(staffed: Staffed) -> None:
     body = r.json()
     [v] = body["versions"]
     assert v["list_type"] == "STAFF_VIP" and v["rows"] == 1 and v["matched"] == 0
-    assert body["last_import"]["STAFF_VIP"] == v["imported_at"] and body["last_import"]["OPT_OUT"] is None
+    assert body["last_import"]["STAFF_VIP"] == v["imported_at"] and "OPT_OUT" not in body["last_import"]
     assert clients["admin"].get("/api/lists").status_code == 403
 
 

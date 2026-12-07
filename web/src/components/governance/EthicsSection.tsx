@@ -1,28 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { getEthics, recordApproval, type Approval, type ApprovalInput } from "../../api/governance";
+import { getEthics, recordApproval, type Approval } from "../../api/governance";
 import { useApi } from "../../hooks/useApi";
 import { useAction } from "../../hooks/useAction";
 import { ActionNotice } from "../common/ActionNotice";
 import { ErrorNotice, Notice } from "../common/Notice";
 import { ReleaseRulesForm } from "./ReleaseRulesForm";
 
-type Key = keyof Omit<ApprovalInput, "password" | "legal_opinion" | "ec_amendment_refs" | "cap_unit">;
-const FIELDS: { key: Key; label: string; type: "text" | "date" | "number" }[] = [
-  { key: "committee_name", label: "Ethics committee", type: "text" },
-  { key: "approval_ref", label: "Approval reference", type: "text" },
-  { key: "protocol_version", label: "Protocol version", type: "text" },
-  { key: "approval_date", label: "Approval date", type: "date" },
-  { key: "expiry_date", label: "Expiry date", type: "date" },
-  { key: "archive_start", label: "Archive start (oldest study)", type: "date" },
-  { key: "waiver_cutoff", label: "Waiver cut-off (newest study)", type: "date" },
-  { key: "cohort_cap", label: "Cohort cap", type: "number" },
-  { key: "notice_start", label: "Public notice start", type: "date" },
-  { key: "optout_window_days", label: "Opt-out window (60–90 days)", type: "number" },
-  { key: "legal_opinion_date", label: "Legal opinion date", type: "date" },
-];
-
-// Ethics configuration (SPEC §4): the active approval, cohort usage against the cap, history, a new approval
-// (password typed again, CR-01) and the release rules (k, opt-out list freshness).
+// Ethics approval (SPEC §4, CR-02 / D-065): the letter stays with the centre as a hard copy. The Custodian
+// ticks the declaration, enters the reference number and approval date, and types their password again
+// (CR-01). Expiry, legal opinion, opt-out and the cohort limits are the centre's responsibility on paper.
 export function EthicsSection() {
   const view = useApi(getEthics);
   const v = view.data;
@@ -39,13 +25,24 @@ export function EthicsSection() {
           ) : null}
         </section>
       ) : null}
-      <ApprovalForm onSaved={view.reload} />
+      {v ? <ApprovalForm declaration={v.attestation} onSaved={view.reload} /> : null}
       <ReleaseRulesForm />
     </>
   );
 }
 
 function ActiveApproval({ a, usage }: { a: Approval; usage: { studies: number; images: number } }) {
+  if (a.attested) {
+    return (
+      <dl className="form-grid">
+        <div><dt>Reference</dt><dd>{a.approval_ref}</dd></div>
+        <div><dt>Approval date</dt><dd>{a.approval_date}</dd></div>
+        <div><dt>Recorded</dt><dd>attested by {a.created_by} on {a.created_at.slice(0, 10)}; letter held on file at the centre</dd></div>
+        <div><dt>Records so far</dt><dd>{usage.studies} studies, {usage.images} images</dd></div>
+      </dl>
+    );
+  }
+  // An approval recorded before CR-02 keeps the details it stored, and the app still applies them.
   const used = a.cap_unit === "studies" ? usage.studies : usage.images;
   return (
     <dl className="form-grid">
@@ -61,55 +58,48 @@ function ActiveApproval({ a, usage }: { a: Approval; usage: { studies: number; i
   );
 }
 
-const EMPTY: Record<string, string> = Object.fromEntries(FIELDS.map((f) => [f.key, ""]));
-
-function ApprovalForm({ onSaved }: { onSaved: () => void }) {
-  const [f, setF] = useState<Record<string, string>>({ ...EMPTY, optout_window_days: "60" });
-  const [capUnit, setCapUnit] = useState<"images" | "studies">("studies");
-  const [legal, setLegal] = useState(false);
-  const [refs, setRefs] = useState("");
+function ApprovalForm({ declaration, onSaved }: { declaration: string; onSaved: () => void }) {
+  const [attested, setAttested] = useState(false);
+  const [ref, setRef] = useState("");
+  const [date, setDate] = useState("");
   const [password, setPassword] = useState("");
   const act = useAction();
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const body = {
-      ...f, cohort_cap: Number(f.cohort_cap), optout_window_days: Number(f.optout_window_days), cap_unit: capUnit,
-      legal_opinion: legal, legal_opinion_date: f.legal_opinion_date || null, password,
-      ec_amendment_refs: refs.split(",").map((r) => r.trim()).filter(Boolean),
-    } as ApprovalInput;
+    const body = { attested, approval_ref: ref.trim(), approval_date: date, password };
     const r = await act.run(() => recordApproval(body), (x) => `Approval recorded (#${x.approval_id}).${x.preapproval ? "" : " Pre-approval mode is off."}`);
     setPassword("");
-    if (r) onSaved();
+    if (r) {
+      setAttested(false);
+      setRef("");
+      setDate("");
+      onSaved();
+    }
   }
+  const ready = attested && ref.trim() !== "" && date !== "" && password !== "";
   return (
     <form className="card section" onSubmit={submit} aria-labelledby="newap-h">
       <h2 id="newap-h">Record an ethics approval</h2>
+      <p className="hint">Keep the approval letter on file at the centre. Only the reference number and the approval date are stored here.</p>
+      <label className="check">
+        <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)} /> {declaration}
+      </label>
       <div className="form-grid">
-        {FIELDS.map((x) => (
-          <div className="field" key={x.key}>
-            <label htmlFor={`ap-${x.key}`}>{x.label}</label>
-            <input id={`ap-${x.key}`} type={x.type} value={f[x.key]} onChange={(e) => setF((o) => ({ ...o, [x.key]: e.target.value }))} />
-          </div>
-        ))}
         <div className="field">
-          <label htmlFor="ap-unit">Cap counts</label>
-          <select id="ap-unit" value={capUnit} onChange={(e) => setCapUnit(e.target.value as "images" | "studies")}>
-            <option value="studies">studies</option>
-            <option value="images">images</option>
-          </select>
+          <label htmlFor="ap-ref">Approval reference number</label>
+          <input id="ap-ref" maxLength={80} value={ref} onChange={(e) => setRef(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="ap-refs">EC amendment references (comma separated)</label>
-          <input id="ap-refs" value={refs} onChange={(e) => setRefs(e.target.value)} />
+          <label htmlFor="ap-date">Approval date</label>
+          <input id="ap-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
       </div>
-      <label className="check"><input type="checkbox" checked={legal} onChange={(e) => setLegal(e.target.checked)} /> Legal opinion recorded</label>
       <div className="field">
-        <label htmlFor="ap-pw">Your password (typed again to confirm)</label>
+        <label htmlFor="ap-pw">Your password (typed again to sign)</label>
         <input id="ap-pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       <ActionNotice action={act} />
-      <button type="submit" className="btn" disabled={act.busy || !password}>Record approval</button>
+      <button type="submit" className="btn" disabled={act.busy || !ready}>Sign and record approval</button>
     </form>
   );
 }

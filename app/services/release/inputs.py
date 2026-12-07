@@ -21,12 +21,11 @@ from sqlalchemy.orm import Session
 from app.auth.errors import AppError, not_found
 from app.deid.release import gate, sample, suppression
 from app.services.context import ServiceContext
-from app.services.governance import reid_tests, release_config
+from app.services.governance import reid_tests
 from app.services.records import detail
 from app.store.repos import governance as gov
 from app.store.repos import records as recs
 from app.store.repos import registers as reg
-from app.store.repos import releases as rel
 
 BLOCKING_FLAGS = frozenset({"OPT_OUT", "STAFF_VIP", "MEDICO_LEGAL"})
 DROPPED_STATES = frozenset({"withdrawn", "excluded"})
@@ -126,15 +125,17 @@ def _approval(s: Session) -> gate.ApprovalFacts:
     if a is None:
         return gate.ApprovalFacts()
     refs = frozenset({a.approval_ref, *json.loads(a.ec_amendment_refs_json or "[]")})
+    if a.attested:  # CR-02: reference and date only
+        return gate.ApprovalFacts(active=True, attested=True, cohort_refs=refs)
     return gate.ApprovalFacts(
         active=True,
         expiry=_date(a.expiry_date),
         legal_opinion=bool(a.legal_opinion),
         notice_start=_date(a.notice_start),
-        optout_window_days=a.optout_window_days,
+        optout_window_days=a.optout_window_days or 0,
         cohort_refs=refs,
         cap=a.cohort_cap,
-        cap_unit=a.cap_unit,
+        cap_unit=a.cap_unit or "studies",
     )
 
 
@@ -173,7 +174,6 @@ def gate_input(
     approval = _approval(s)
     flags = gov.flags_by_patient(s)
     states = {r.record_id: r.state for r in recs.finalised_records(s)}
-    optout = rel.latest_list_import(s, "OPT_OUT")
     studies, images = recs.usage(s)
     rows = sel.rows
     return gate.GateInput(
@@ -181,8 +181,6 @@ def gate_input(
         today=dt.date.today(),
         approval=approval,
         licensee=lic,
-        optout_imported=_date(optout.imported_at) if optout else None,
-        freshness_days=release_config.optout_freshness_days(s),
         k=k,
         modalities=frozenset(m for r in rows for m in r.get("modalities") or []),
         passed_reid=frozenset(reid_tests.passed_modalities(s)),
@@ -195,7 +193,7 @@ def gate_input(
             or flags.get(r["patient_code"], frozenset()) & BLOCKING_FLAGS
         ),
         outside_cohort=sum(1 for r in rows if r.get("cohort_ref") not in approval.cohort_refs),
-        cohort_used=studies if approval.cap_unit == "studies" else images,
+        cohort_used=studies if approval.cap_unit == "studies" else images,  # checked only with a cap
         qa_failed=0,  # measured by qa_failed() outside this session (it opens its own)
     )
 

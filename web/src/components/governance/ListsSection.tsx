@@ -12,7 +12,8 @@ const LABEL: Record<string, string> = {
 
 // Patient lists (SPEC §4.3): a CSV with a `uhid` column (CONSENT also `consent` Yes/No and an optional
 // `consent_date`). The station turns each UHID into a patient code at once and keeps no raw ID; the screen
-// never reads or shows the file. Matching finalised records are withdrawn. Counts only.
+// never reads or shows the file. Matching finalised records are withdrawn. Counts only. The opt-out list
+// is kept by the centre outside the app (CR-02); OPT_OUT versions imported earlier still show in the table.
 export function ListsSection() {
   const lists = useApi(getLists);
   return (
@@ -50,7 +51,7 @@ export function ListsSection() {
 }
 
 function ImportForm({ onDone }: { onDone: () => void }) {
-  const [type, setType] = useState<string>("OPT_OUT");
+  const [type, setType] = useState<string>(LIST_TYPES[0]);
   const [file, setFile] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const act = useAction();

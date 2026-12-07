@@ -1,10 +1,15 @@
-"""Ethics configuration and the cohort cap (SPEC §12.1). TR-COH-01..04.
+"""Ethics approval by attestation, and the cohort cap of older approvals (SPEC §12.1). TR-COH-01..05.
 
-Record an approval (Custodian only, confirmed by typing the password again, CR-01:
-``configure_approval``), build the eligibility
-``ScreenContext`` from the DB and check the cap at finalisation. Until an approval is active the app is in
-pre-approval mode (SPEC §4.1, TR-COH-05): releases, re-identification samples and catalogue exports call
-``assert_not_preapproval`` and are refused; no role can override it.
+CR-02 (D-065, owner, 7 Dec 2026): the approval letter stays with the centre as a hard copy. The Custodian
+ticks that they have read it and that it is held on file, enters only its reference number and approval
+date, and confirms with their password (CR-01: ``configure_approval``). Expiry, legal opinion, the opt-out
+notice and window, the consent cut-off, the archive start and the cohort cap are the centre's responsibility
+outside the app. An approval recorded before CR-02 keeps the values it stored, and the screen, the cap and
+the gate still apply them; an attested approval stores none.
+
+Until an approval is active the app is in pre-approval mode (SPEC §4.1, TR-COH-05): releases,
+re-identification samples and catalogue exports call ``assert_not_preapproval`` and are refused; no role
+can override it.
 """
 
 from __future__ import annotations
@@ -28,41 +33,38 @@ from app.store.repos import records as recs
 CAP_MESSAGE = "Cohort cap reached — EC amendment required."
 PREAPPROVAL_BANNER = "Pre-approval mode — synthetic data only."
 PREAPPROVAL_REFUSAL = "Releases and exports are disabled until the ethics approval is recorded."
+ATTESTATION = (
+    "I have read the ethics committee approval letter. The approval is in force and the letter is held "
+    "on file at the centre as a hard copy."
+)
+REF_MAX = 80
 
 
 @dataclass(frozen=True)
 class ApprovalInput:
-    committee_name: str
     approval_ref: str
-    protocol_version: str
     approval_date: dt.date
-    expiry_date: dt.date
-    archive_start: dt.date
-    waiver_cutoff: dt.date
-    cohort_cap: int
-    cap_unit: str  # images | studies
-    notice_start: dt.date
-    optout_window_days: int
-    legal_opinion: bool = False
-    legal_opinion_date: dt.date | None = None
-    ec_amendment_refs: tuple[str, ...] = ()
+    attested: bool
 
 
-def record_approval(ctx: ServiceContext, a: ApprovalInput, user_id: str) -> int:
-    if not 60 <= a.optout_window_days <= 90:
-        raise DeidError("opt-out window must be 60-90 days")
-    if a.cap_unit not in ("images", "studies") or a.cohort_cap < 0:
-        raise DeidError("cohort cap needs a unit (images or studies) and a value >= 0")
+def record_approval(ctx: ServiceContext, a: ApprovalInput, user_id: str, today: dt.date | None = None) -> int:
+    ref = a.approval_ref.strip()
+    if not a.attested:
+        raise DeidError("tick the declaration that the approval letter is read and held on file")
+    if not ref or len(ref) > REF_MAX:
+        raise DeidError(f"the approval reference number is needed (at most {REF_MAX} characters)")
+    if a.approval_date > (today or dt.date.today()):
+        raise DeidError("the approval date cannot be in the future")
     fields = {
-        k: (v.isoformat() if isinstance(v, dt.date) else v)
-        for k, v in a.__dict__.items()
-        if k != "ec_amendment_refs"
+        "approval_ref": ref,
+        "approval_date": a.approval_date.isoformat(),
+        "attested": True,
+        "created_by": user_id,
     }
-    fields |= {"ec_amendment_refs_json": json.dumps(list(a.ec_amendment_refs)), "created_by": user_id}
     with ctx.db.transaction() as s:
         approval = gov.add_approval(s, fields, now_iso())
         audit.append_event(
-            s, "ethics.config_changed", "ethics_approval", str(approval.id), {"cap": a.cohort_cap}, user_id
+            s, "ethics.config_changed", "ethics_approval", str(approval.id), {"attested": True}, user_id
         )
         return approval.id
 
@@ -94,7 +96,7 @@ def cap_hold(s: Session, new_study: bool, new_images: int) -> str | None:
     """The hold message if finalising would exceed the cap in its unit (TR-COH-04), else None. With no
     active approval (pre-approval mode, synthetic data only) there is no cap."""
     approval = gov.active_approval(s)
-    if approval is None:
+    if approval is None or approval.cohort_cap is None:  # attested approvals carry no cap (CR-02)
         return None
     studies, images = recs.usage(s)
     adding, used = (int(new_study), studies) if approval.cap_unit == "studies" else (new_images, images)
@@ -123,7 +125,8 @@ def assert_not_preapproval(s: Session) -> None:
 
 
 _VIEW_FIELDS = (
-    "committee_name", "approval_ref", "protocol_version", "approval_date", "expiry_date", "archive_start",
+    "approval_ref", "approval_date", "attested",
+    "committee_name", "protocol_version", "expiry_date", "archive_start",
     "waiver_cutoff", "cohort_cap", "cap_unit", "notice_start", "optout_window_days", "legal_opinion",
     "legal_opinion_date", "active", "created_at", "created_by",
 )  # fmt: skip
@@ -146,6 +149,7 @@ def view(ctx: ServiceContext, actor: Actor) -> dict[str, object]:
     active = next((r for r in rows if r["active"]), None)
     return {
         "preapproval": active is None,
+        "attestation": ATTESTATION,
         "active": active,
         "history": rows,
         "usage": {"studies": studies, "images": images},

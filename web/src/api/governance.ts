@@ -2,19 +2,22 @@
 // tests, breaches, release configuration and the EC annual report. Staff-entered data, IDs and counts only.
 import { buildUrl, get, post, put, request } from "./http";
 
+// CR-02 (D-065): an approval is recorded by attestation (reference and date only); the letter stays with
+// the centre as a hard copy. The other fields are null except on approvals recorded before CR-02.
 export interface Approval {
   approval_id: number;
-  committee_name: string;
   approval_ref: string;
-  protocol_version: string;
   approval_date: string;
-  expiry_date: string;
-  archive_start: string;
-  waiver_cutoff: string;
-  cohort_cap: number;
-  cap_unit: "images" | "studies";
-  notice_start: string;
-  optout_window_days: number;
+  attested: boolean;
+  committee_name: string | null;
+  protocol_version: string | null;
+  expiry_date: string | null;
+  archive_start: string | null;
+  waiver_cutoff: string | null;
+  cohort_cap: number | null;
+  cap_unit: "images" | "studies" | null;
+  notice_start: string | null;
+  optout_window_days: number | null;
   legal_opinion: boolean;
   legal_opinion_date: string | null;
   active: boolean;
@@ -25,14 +28,21 @@ export interface Approval {
 
 export interface EthicsView {
   preapproval: boolean;
+  attestation: string;
   active: Approval | null;
   history: Approval[];
   usage: { studies: number; images: number };
 }
 
-export type ApprovalInput = Omit<Approval, "approval_id" | "active" | "created_at" | "created_by"> & { password: string };
+export interface ApprovalInput {
+  attested: boolean;
+  approval_ref: string;
+  approval_date: string;
+  password: string;
+}
 
-export const LIST_TYPES = ["OPT_OUT", "STAFF_VIP", "MEDICO_LEGAL", "CONSENT"] as const;
+// OPT_OUT is kept by the centre outside the app (CR-02) and is not imported.
+export const LIST_TYPES = ["STAFF_VIP", "MEDICO_LEGAL", "CONSENT"] as const;
 export interface ListVersion {
   list_version: number;
   list_type: string;
@@ -115,7 +125,6 @@ export interface BreachInput {
 
 export interface ReleaseConfig {
   k_min: number;
-  optout_freshness_days: number;
   review_mode: string;
 }
 
@@ -144,7 +153,6 @@ export const closeBreach = (id: number, statutory_notes: string | null) =>
 export const pauseReleases = (id: number, paused: boolean) => post<Breach>(`/api/breaches/${id}/pause`, { paused });
 
 export const getReleaseConfig = () => get<ReleaseConfig>("/api/settings/release");
-export const putReleaseConfig = (k_min: number, optout_freshness_days: number) =>
-  put<ReleaseConfig>("/api/settings/release", { k_min, optout_freshness_days });
+export const putReleaseConfig = (k_min: number) => put<ReleaseConfig>("/api/settings/release", { k_min });
 
 export const ecReportUrl = (from: string, to: string) => buildUrl("/api/reports/ec-annual", { from, to });

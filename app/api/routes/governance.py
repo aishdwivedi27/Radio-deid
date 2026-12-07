@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import Ctx, require
 from app.auth.errors import Actor
@@ -25,21 +25,13 @@ class ReviewMode(BaseModel):
 
 
 class Approval(BaseModel):
+    """Recorded by attestation (CR-02, D-065): the letter itself stays with the centre as a hard copy."""
+
+    model_config = ConfigDict(extra="forbid")  # no other detail of the letter is ever accepted
     password: str  # the Custodian's own password, typed again (CR-01)
-    committee_name: str
-    approval_ref: str
-    protocol_version: str
+    attested: bool
+    approval_ref: str = Field(max_length=ethics.REF_MAX)
     approval_date: dt.date
-    expiry_date: dt.date
-    archive_start: dt.date
-    waiver_cutoff: dt.date
-    cohort_cap: int = Field(ge=0)
-    cap_unit: str
-    notice_start: dt.date
-    optout_window_days: int
-    legal_opinion: bool = False
-    legal_opinion_date: dt.date | None = None
-    ec_amendment_refs: list[str] = []
 
 
 @router.get("/ethics/approval")
@@ -58,8 +50,7 @@ def record_approval(
     ctx: Ctx,
     actor: Annotated[Actor, Depends(require("ethics.configure"))],
 ) -> dict[str, Any]:
-    fields = body.model_dump(exclude={"password", "ec_amendment_refs"})
-    data = ethics.ApprovalInput(**fields, ec_amendment_refs=tuple(body.ec_amendment_refs))
+    data = ethics.ApprovalInput(body.approval_ref, body.approval_date, body.attested)
     approval_id = ethics.configure_approval(ctx, actor, data, body.password)
     return {"approval_id": approval_id, "preapproval": ethics.is_preapproval(ctx)}
 

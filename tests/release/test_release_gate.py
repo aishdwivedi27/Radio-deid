@@ -2,7 +2,8 @@
 TR-SGS-01..03, TR-LIC-04, TR-BRCH-02, TR-REID-01, TR-REID-03; T11, T12, T13, T14, T15 (release part).
 
 A failed gate writes nothing (no release row, no folder) and is audited ``gate.failed``; no role, flag or
-setting skips a check.
+setting skips a check. CR-02 (D-065): the cohort's approval is attested, so G2 and G3 are ``n/a``; the
+expiry, legal-opinion, opt-out window and cap checks run on an approval recorded before CR-02.
 """
 
 from __future__ import annotations
@@ -15,13 +16,19 @@ import pytest
 
 from app.auth.errors import AppError
 from app.services.governance import breaches, licensees, reid_tests
-from app.services.governance.ethics import record_approval
 from app.services.release.create import create_release
 from app.services.release.inputs import ReleaseRequest
 from app.store.models.audit import AuditEvent
 from app.store.models.release import Release
-from tests.release.conftest import CUSTODIAN, REVIEWER, TODAY, Cohort, approval, licensee, reid
+from tests.helpers.approvals import legacy_approval
+from tests.release.conftest import CUSTODIAN, REF, REVIEWER, TODAY, Cohort, licensee, reid
 from tests.services.conftest import make_ctx
+
+NOT_APPLIED = {"G2", "G3"}  # CR-02: opt-out notice, window and list are kept by the centre
+
+
+def _legacy(c: Cohort, **kw: Any) -> None:
+    legacy_approval(c.ctx, CUSTODIAN.user_id, **{"approval_ref": REF, **kw})
 
 
 def _gate_fail(c: Cohort, **kw: Any) -> dict[str, str]:
@@ -55,7 +62,10 @@ def test_t11_small_group_withheld(cohort: Cohort) -> None:  # T11, TR-SGS-01..03
         "CR": {"records": 52, "images": 52},
         "MR": {"records": 6, "images": 6},
     }
-    assert {g["check"]: g["result"] for g in m["gate"]} == {f"G{i}": "pass" for i in range(1, 12)}
+    expected = {f"G{i}": "n/a" if f"G{i}" in NOT_APPLIED else "pass" for i in range(1, 12)}
+    assert {g["check"]: g["result"] for g in m["gate"]} == expected
+    assert m["ec_approval_ref"] == REF and m["ec_approval_attested"] is True
+    assert m["ec_approval_expiry"] is None and m["ec_name"] is None and m["optout_list_version"] == ""
     with cohort.ctx.db.session() as s:
         hand = {cohort.code(p) for p in cohort.patients["B"]}
         rows = [json.loads(e.details_json) for e in s.query(AuditEvent).filter_by(action="release.created")]
@@ -74,11 +84,25 @@ def _records(c: Cohort, release_id: str) -> list[dict[str, Any]]:
     return list(get_release(c.ctx, REVIEWER, release_id)["records"])
 
 
-def test_t12_optout_window_not_ended(cohort: Cohort) -> None:  # T12, TR-GATE-02
-    record_approval(cohort.ctx, approval(notice_start=TODAY - dt.timedelta(days=10)), CUSTODIAN.user_id)
+def test_t12_optout_window_not_ended(cohort: Cohort) -> None:  # T12, TR-GATE-02 (pre-CR-02 approval)
+    _legacy(cohort, notice_start=TODAY - dt.timedelta(days=10))
     gate = _gate_fail(cohort)
-    assert gate["G2"] == "fail" and gate["G1"] == "pass"
+    assert gate["G2"] == "fail" and gate["G1"] == "pass" and gate["G3"] == "n/a"
     _nothing_written(cohort)
+
+
+def test_attested_approval_passes_g1_without_letter_details(cohort: Cohort) -> None:  # CR-02
+    m = _release(cohort)["manifest"]
+    gate = {g["check"]: g for g in m["gate"]}
+    assert gate["G1"]["result"] == "pass" and "attested" in gate["G1"]["reason"]
+    for check in NOT_APPLIED:
+        assert gate[check]["result"] == "n/a" and "outside the app" in gate[check]["reason"]
+    assert gate["G9"]["result"] == "pass" and "no cap" in gate["G9"]["reason"]
+
+
+def test_g1_expired_pre_cr02_approval(cohort: Cohort) -> None:
+    _legacy(cohort, expiry_date=TODAY - dt.timedelta(days=1))
+    assert _gate_fail(cohort)["G1"] == "fail"
 
 
 def test_g1_preapproval_and_expired(tmp_path: Any) -> None:  # TR-GATE-01, TR-COH-05
@@ -92,21 +116,18 @@ def test_g1_preapproval_and_expired(tmp_path: Any) -> None:  # TR-GATE-01, TR-CO
     ctx.db.dispose()
 
 
-def test_g1_no_legal_opinion(cohort: Cohort) -> None:
-    record_approval(cohort.ctx, approval(legal_opinion=False), CUSTODIAN.user_id)
+def test_g1_no_legal_opinion(cohort: Cohort) -> None:  # pre-CR-02 approval
+    _legacy(cohort, legal_opinion=False)
     assert _gate_fail(cohort)["G1"] == "fail"
 
 
-def test_g3_stale_optout_list(cohort: Cohort) -> None:  # TR-GATE-03
-    from app.services.governance import release_config
+def test_g3_not_applied_without_optout_list(cohort: Cohort) -> None:  # TR-GATE-03 removed by CR-02
     from app.store.models.governance import ListVersion
 
-    with cohort.ctx.db.transaction() as s:
-        for lv in s.query(ListVersion).all():
-            lv.imported_at = (dt.datetime.now().astimezone() - dt.timedelta(days=31)).isoformat()
-    assert _gate_fail(cohort)["G3"] == "fail"
-    release_config.set_config(cohort.ctx, CUSTODIAN, freshness_days=60)
-    assert _release(cohort)["state"] == "complete"
+    with cohort.ctx.db.session() as s:
+        assert s.query(ListVersion).filter_by(list_type="OPT_OUT").count() == 0
+    m = _release(cohort)["manifest"]
+    assert {g["check"]: g["result"] for g in m["gate"]}["G3"] == "n/a"
 
 
 def test_g4_licence_expired_and_no_dac(cohort: Cohort) -> None:  # TR-GATE-04, TR-LIC-05
@@ -148,12 +169,14 @@ def test_t15_marketplace_release_fails_g11(cohort: Cohort) -> None:  # T15 relea
 
 
 def test_g9_outside_cohort_and_cap(cohort: Cohort) -> None:  # TR-GATE-09
-    record_approval(cohort.ctx, approval(approval_ref="EC-OTHER"), CUSTODIAN.user_id)
-    assert _gate_fail(cohort)["G9"] == "fail"  # records carry EC-TEST-REL, not in the approval
-    record_approval(cohort.ctx, approval(approval_ref="EC-OTHER", ec_amendment_refs=("EC-TEST-REL",)),
-                    CUSTODIAN.user_id)  # fmt: skip
+    from app.services.governance.ethics import record_approval
+    from tests.helpers.approvals import attested
+
+    record_approval(cohort.ctx, attested(ref="EC-OTHER"), CUSTODIAN.user_id)
+    assert _gate_fail(cohort)["G9"] == "fail"  # records carry EC-TEST-REL, not in the new approval
+    _legacy(cohort, approval_ref="EC-OTHER", ec_amendment_refs=(REF,))
     assert _release(cohort)["state"] == "complete"
-    record_approval(cohort.ctx, approval(cohort_cap=10), CUSTODIAN.user_id)
+    _legacy(cohort, cohort_cap=10)  # a pre-CR-02 approval's cap still holds
     assert _gate_fail(cohort)["G9"] == "fail"
 
 
@@ -186,7 +209,8 @@ def test_t10_next_release_excludes_withdrawn(cohort: Cohort) -> None:  # T10 reg
     from app.services.records.withdraw import add_flags
 
     first = _release(cohort)["manifest"]
-    add_flags(cohort.ctx, "OPT_OUT", [(cohort.code(cohort.patients["A"][0]), None, None)], CUSTODIAN.user_id)
+    vip = [(cohort.code(cohort.patients["A"][0]), None, None)]
+    add_flags(cohort.ctx, "STAFF_VIP", vip, CUSTODIAN.user_id)
     second = _release(cohort)["manifest"]
     assert second["counts"]["records"] == first["counts"]["records"] - 1
     assert second["withdrawn_excluded_count"] == 1
@@ -207,7 +231,7 @@ def test_reid_sample_gates_and_size(cohort: Cohort) -> None:  # TR-REID-01
     m = out["manifest"]
     assert m["channel"] == "reid_test" and m["counts"]["records"] == 50
     results = {g["check"]: g["result"] for g in m["gate"]}
-    assert {c for c, r in results.items() if r == "n/a"} == {"G2", "G4", "G5", "G6", "G11"}
+    assert {c for c, r in results.items() if r == "n/a"} == {"G2", "G3", "G4", "G5", "G6", "G11"}
     with pytest.raises(AppError) as exc:
         create_release(
             cohort.ctx, REVIEWER, ReleaseRequest("reid_sample", "LAB-01", sample_size=50, modality="CR")

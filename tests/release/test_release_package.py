@@ -112,7 +112,8 @@ def test_t15_catalogue_shows_small_cells_as_below_k(cohort: Cohort) -> None:  # 
     assert "S" not in {c[:1] for r in rows for c in r.values() if len(c) == 13}  # no record IDs
     assert get_release(cohort.ctx, REVIEWER, out["release_id"])["records"] == []
     gate = {g["check"]: g["result"] for g in m["gate"]}
-    assert gate["G4"] == gate["G5"] == gate["G6"] == "n/a" and gate["G2"] == gate["G11"] == "pass"
+    assert gate["G4"] == gate["G5"] == gate["G6"] == "n/a" and gate["G11"] == "pass"
+    assert gate["G2"] == gate["G3"] == "n/a"  # CR-02: opt-out kept by the centre
 
 
 def test_catalogue_to_marketplace_licensee_passes_g11(cohort: Cohort) -> None:  # TR-GATE-11

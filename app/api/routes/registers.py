@@ -79,7 +79,6 @@ class Pause(BaseModel):
 
 class ReleaseConfig(BaseModel):
     k_min: int | None = None
-    optout_freshness_days: int | None = None
 
 
 # ---- licensees -------------------------------------------------------------------------------------------
@@ -181,4 +180,4 @@ def get_release_config(
 def put_release_config(
     body: ReleaseConfig, ctx: Ctx, actor: Annotated[Actor, Depends(require("ethics.configure"))]
 ) -> dict[str, Any]:
-    return release_config.set_config(ctx, actor, body.k_min, body.optout_freshness_days)
+    return release_config.set_config(ctx, actor, body.k_min)

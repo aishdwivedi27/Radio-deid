@@ -134,9 +134,9 @@ async function custodianActions(page: Page) {
   await expect(page.getByText(/Test #\d+ recorded: pass\./)).toBeVisible();
 
   await page.goto("/#/custodian/lists");
-  await page.getByLabel("CSV file").setInputFiles({ name: "optout.csv", mimeType: "text/csv", buffer: Buffer.from("uhid\nDEMO-0000\n") });
+  await page.getByLabel("CSV file").setInputFiles({ name: "staff.csv", mimeType: "text/csv", buffer: Buffer.from("uhid\nDEMO-0000\n") });
   await page.getByRole("button", { name: "Import" }).click();
-  await expect(page.getByText(/Opt-out list imported as version \d+/)).toBeVisible();
+  await expect(page.getByText(/Staff \/ VIP list imported as version \d+/)).toBeVisible();
   await expect(page.locator("body")).not.toContainText("DEMO-0000");
 
   await page.goto("/#/custodian/breaches");
@@ -149,7 +149,8 @@ async function custodianActions(page: Page) {
   await expect(page.getByText(/Breach BR-\d+ closed\./)).toBeVisible();
 
   await page.goto("/#/custodian/ethics");
-  await page.getByLabel("OPT_OUT list must be imported within (days)").fill("45");
+  await expect(page.getByRole("heading", { name: "Record an ethics approval" })).toBeVisible();
+  await page.getByLabel("Smallest group size k").fill("6");
   await page.getByRole("button", { name: "Save release rules" }).click();
   await expect(page.getByText("Release rules saved.")).toBeVisible();
 }

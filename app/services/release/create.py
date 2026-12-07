@@ -90,6 +90,8 @@ def _manifest(
         "protocol_version": a.protocol_version,
         "ec_name": a.committee_name,
         "ec_approval_ref": a.approval_ref,
+        "ec_approval_date": a.approval_date,
+        "ec_approval_attested": bool(a.attested),
         "ec_approval_expiry": a.expiry_date,
         "waiver_cutoff_date": a.waiver_cutoff,
         "consent_basis_counts": mf.consent_counts(rows),

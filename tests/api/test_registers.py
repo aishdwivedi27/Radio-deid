@@ -53,21 +53,17 @@ def test_t18_k_below_five_is_rejected(staffed: Staffed) -> None:  # T18, TR-SGS-
     _, c = staffed
     for role in ("admin", "custodian", "reviewer"):
         got = c[role].get("/api/settings/release").json()
-        assert got == {"k_min": 5, "optout_freshness_days": 30, "review_mode": "every_record"}
+        assert got == {"k_min": 5, "review_mode": "every_record"}  # CR-02: no OPT_OUT freshness
     r = c["custodian"].put("/api/settings/release", json={"k_min": 4})
     assert r.status_code == 422 and r.json()["error"] == "k_min"
-    assert c["custodian"].put("/api/settings/release", json={"optout_freshness_days": 0}).status_code == 422
     assert c["custodian"].get("/api/settings/release").json()["k_min"] == 5  # nothing changed
     assert _events(c, "release_config.changed") == []
     assert c["reviewer"].put("/api/settings/release", json={"k_min": 6}).status_code == 403
     assert c["admin"].put("/api/settings/release", json={"k_min": 6}).status_code == 403
-    r = c["custodian"].put("/api/settings/release", json={"k_min": 7, "optout_freshness_days": 14})
-    assert r.status_code == 200 and (r.json()["k_min"], r.json()["optout_freshness_days"]) == (7, 14)
+    r = c["custodian"].put("/api/settings/release", json={"k_min": 7})
+    assert r.status_code == 200 and r.json()["k_min"] == 7
     [ev] = _events(c, "release_config.changed")
-    assert ev["details"] == {
-        "k_min": {"from": 5, "to": 7},
-        "optout_freshness_days": {"from": 30, "to": 14},
-    }
+    assert ev["details"] == {"k_min": {"from": 5, "to": 7}}
     assert c["custodian"].put("/api/settings/release", json={"k_min": 5}).json()["k_min"] == 5
 
 

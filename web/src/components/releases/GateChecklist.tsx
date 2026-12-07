@@ -2,9 +2,9 @@ import type { GateCounts, GateResult } from "../../api/releases";
 
 // What each gate check means (SPEC §13.3). The station decides; this text only explains the result.
 export const GATE_TEXT: Record<string, string> = {
-  G1: "Ethics approval active and not expired; legal opinion recorded.",
-  G2: "Today is on or after the notice start plus the opt-out window.",
-  G3: "OPT_OUT list imported recently enough.",
+  G1: "Ethics approval recorded and active (attested by the Custodian; letter held on file).",
+  G2: "Opt-out notice and window: kept by the centre outside the app (CR-02).",
+  G3: "Opt-out list: kept by the centre outside the app (CR-02).",
   G4: "Licensee has a DAC reference and date; licence not expired.",
   G5: "First release to this licensee: EC notified on or before today.",
   G6: "Every modality in the cohort has a passed re-identification test.",

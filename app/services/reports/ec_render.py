@@ -85,7 +85,8 @@ def to_csv(head: dict[str, Any], rows: Sequence[Row]) -> str:
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=COLUMNS, lineterminator="\n", restval="")
     w.writeheader()
-    for key in ("from", "to", "generated_at", "app_version", "ethics_approval_ref", "protocol_version"):
+    for key in ("from", "to", "generated_at", "app_version", "ethics_approval_ref", "approval_date",
+                "protocol_version"):  # fmt: skip
         w.writerow({"section": "report", "category": key, "ref_id": str(head[key])})
     for r in _ordered(rows):
         w.writerow({k: r.get(k, "") for k in COLUMNS})
@@ -128,6 +129,21 @@ def _section(name: str, rows: list[Row]) -> list[str]:
     return _table(cols, ([r.get(c, "") for c in cols] for r in rows))
 
 
+def _approval_line(head: dict[str, Any]) -> str:
+    ref = head["ethics_approval_ref"]
+    if not ref:
+        return "- Ethics approval: none recorded"
+    if head.get("approval_attested"):  # CR-02
+        return (
+            f"- Ethics approval: {ref}, approved {head.get('approval_date') or '-'}; attested by the "
+            "Custodian, letter held on file at the centre"
+        )
+    return (
+        f"- Ethics approval: {ref}, protocol {head['protocol_version'] or '-'}, "
+        f"expires {head['approval_expiry'] or '-'}"
+    )
+
+
 def to_markdown(head: dict[str, Any], rows: Sequence[Row]) -> str:
     by: dict[str, list[Row]] = defaultdict(list)
     for r in rows:
@@ -137,8 +153,7 @@ def to_markdown(head: dict[str, Any], rows: Sequence[Row]) -> str:
         "",
         f"- Period: {head['from']} to {head['to']} (inclusive)",
         f"- Generated: {head['generated_at']} (app {head['app_version']})",
-        f"- Ethics approval: {head['ethics_approval_ref'] or 'none recorded'}, "
-        f"protocol {head['protocol_version'] or '-'}, expires {head['approval_expiry'] or '-'}",
+        _approval_line(head),
         "- Data are pseudonymised (the centre keeps the key). This report holds IDs, dates and counts only.",
     ]
     for name, title in SECTIONS:

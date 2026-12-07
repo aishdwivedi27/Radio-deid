@@ -12,6 +12,8 @@
     "protocol_version",
     "ec_name",
     "ec_approval_ref",
+    "ec_approval_date",
+    "ec_approval_attested",
     "ec_approval_expiry",
     "waiver_cutoff_date",
     "pipeline_version",
@@ -58,20 +60,44 @@
       ]
     },
     "protocol_version": {
-      "type": "string"
+      "$comment": "null for an approval recorded by attestation (CR-02)",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "ec_name": {
-      "type": "string"
+      "$comment": "null for an approval recorded by attestation (CR-02)",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "ec_approval_ref": {
       "type": "string"
     },
-    "ec_approval_expiry": {
+    "ec_approval_date": {
       "type": "string",
       "format": "date"
     },
+    "ec_approval_attested": {
+      "$comment": "true: the Custodian attested the letter is read and held on file as a hard copy (CR-02)",
+      "type": "boolean"
+    },
+    "ec_approval_expiry": {
+      "$comment": "null for an approval recorded by attestation (CR-02)",
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
     "waiver_cutoff_date": {
-      "type": "string",
+      "$comment": "null for an approval recorded by attestation (CR-02)",
+      "type": [
+        "string",
+        "null"
+      ],
       "format": "date"
     },
     "consent_basis_counts": {

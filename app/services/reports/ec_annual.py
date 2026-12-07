@@ -177,8 +177,10 @@ def collect(ctx: ServiceContext, start: dt.date, end: dt.date) -> tuple[dict[str
             "generated_at": now_iso(),
             "app_version": __version__,
             "ethics_approval_ref": a.approval_ref if a else "",
-            "protocol_version": a.protocol_version if a else "",
-            "approval_expiry": a.expiry_date if a else "",
+            "approval_date": a.approval_date if a else "",
+            "approval_attested": bool(a and a.attested),  # CR-02: the letter is held on file as a hard copy
+            "protocol_version": (a.protocol_version or "") if a else "",
+            "approval_expiry": (a.expiry_date or "") if a else "",
         }
         rows = _releases(s, lo, hi) + _withdrawals(s, lo, hi) + _registers(s, lo, hi) + _changes(s, lo, hi)
     return head, rows

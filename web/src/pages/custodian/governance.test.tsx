@@ -25,18 +25,19 @@ const app = () => render(<SessionProvider><App /></SessionProvider>);
 describe("Governance sections", () => {
   it("imports a list file as raw CSV and shows only counts", async () => {
     const calls = stubApi("custodian", CUSTODIAN, {
-      "/api/lists": { versions: [], last_import: { OPT_OUT: null, STAFF_VIP: null, MEDICO_LEGAL: null, CONSENT: null } },
-      "POST /api/lists/OPT_OUT": { list_version: 7, withdrawn: 2 },
+      "/api/lists": { versions: [], last_import: { STAFF_VIP: null, MEDICO_LEGAL: null, CONSENT: null } },
+      "POST /api/lists/STAFF_VIP": { list_version: 7, withdrawn: 2 },
     });
     window.location.hash = "#/custodian/lists";
     app();
     const u = userEvent.setup();
-    const file = new File(["uhid\nDEMO-0001\n"], "optout.csv", { type: "text/csv" });
+    const file = new File(["uhid\nDEMO-0001\n"], "staff.csv", { type: "text/csv" });
     await u.upload(await screen.findByLabelText("CSV file"), file);
+    expect(screen.queryByRole("option", { name: "Opt-out" })).toBeNull(); // CR-02: kept outside the app
     await u.click(screen.getByRole("button", { name: "Import" }));
-    expect(await screen.findByText("Opt-out list imported as version 7; 2 records withdrawn.")).toBeTruthy();
+    expect(await screen.findByText("Staff / VIP list imported as version 7; 2 records withdrawn.")).toBeTruthy();
     const sent = calls.find((c) => c.method === "POST");
-    expect(sent?.path).toBe("/api/lists/OPT_OUT");
+    expect(sent?.path).toBe("/api/lists/STAFF_VIP");
     expect(sent?.body).toBe(file);
     expect(screen.queryByText(/DEMO-0001/)).toBeNull();
     for (const s of ["Ethics", "Patient lists", "Licensees", "Re-identification tests", "Breach log", "Key"]) {
@@ -99,6 +100,37 @@ describe("Governance sections", () => {
     await u.clear(again);
     await u.type(again, "Synthetic phrase 2026");
     expect(btn.disabled).toBe(false);
+  });
+});
+
+// CR-02 (D-065): the approval letter stays on paper; the form takes only the declaration, reference and date.
+describe("Ethics approval by attestation", () => {
+  it("records an ethics approval by attestation: declaration, reference, date and password only", async () => {
+    const declaration = "I have read the ethics committee approval letter. The approval is in force and the letter is held on file at the centre as a hard copy.";
+    const typed = "Demo-Pass-2026!"; // pragma: allowlist secret
+    const calls = stubApi("custodian", CUSTODIAN, {
+      "/api/ethics/approval": { preapproval: true, attestation: declaration, active: null, history: [], usage: { studies: 0, images: 0 } },
+      "/api/settings/release": { k_min: 5, review_mode: "every_record" },
+      "POST /api/ethics/approval": { approval_id: 3, preapproval: false },
+    });
+    window.location.hash = "#/custodian/ethics";
+    app();
+    const u = userEvent.setup();
+    const btn = await screen.findByRole("button", { name: "Sign and record approval" }) as HTMLButtonElement;
+    await u.type(screen.getByLabelText("Approval reference number"), " EC-DEMO-7 ");
+    await u.type(screen.getByLabelText("Approval date"), "2026-11-20");
+    await u.type(screen.getByLabelText("Your password (typed again to sign)"), typed);
+    expect(btn.disabled).toBe(true); // the declaration is not ticked yet
+    await u.click(screen.getByLabelText(declaration));
+    expect(btn.disabled).toBe(false);
+    for (const gone of ["Expiry date", "Ethics committee", "Cohort cap", /Opt-out window/]) {
+      expect(screen.queryByLabelText(gone)).toBeNull();
+    }
+    await u.click(btn);
+    expect(await screen.findByText("Approval recorded (#3). Pre-approval mode is off.")).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      attested: true, approval_ref: "EC-DEMO-7", approval_date: "2026-11-20", password: typed,
+    });
   });
 });
 

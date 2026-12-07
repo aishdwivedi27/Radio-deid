@@ -180,29 +180,13 @@ def _finalise_one(ctx: ServiceContext, folder: Path, key: bytes) -> bool:
     return finalise(ctx, res.record_id, res.version, REVIEWER.user_id, CATEGORY).status == "finalised"
 
 
-def _governance(ctx: ServiceContext, n: int) -> None:
+def _governance(ctx: ServiceContext, _n: int) -> None:  # _n: the cap went with CR-02
     from app.services.governance import licensees, reid_tests
     from app.services.governance.ethics import ApprovalInput, record_approval
-    from app.services.records.withdraw import add_flags
 
     d, today = dt.date, dt.date.today()
-    approval = ApprovalInput(
-        committee_name="Synthetic Bench EC",
-        approval_ref="EC-BENCH",
-        protocol_version="1.0",
-        approval_date=d(2026, 1, 1),
-        expiry_date=d(2028, 1, 1),
-        archive_start=d(2020, 1, 1),
-        waiver_cutoff=d(2026, 12, 31),
-        cohort_cap=max(1000, n * 2),
-        cap_unit="studies",
-        notice_start=d(2026, 1, 1),
-        optout_window_days=60,
-        legal_opinion=True,
-        legal_opinion_date=d(2026, 1, 2),
-    )
+    approval = ApprovalInput(approval_ref="EC-BENCH", approval_date=d(2026, 1, 1), attested=True)  # CR-02
     record_approval(ctx, approval, CUSTODIAN.user_id)
-    add_flags(ctx, "OPT_OUT", [("P000000000000", None, None)], CUSTODIAN.user_id)  # a fresh list (G3)
     lic = licensees.LicenseeInput(
         legal_name="Synthetic Bench Labs",
         type="licensee",

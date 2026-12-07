@@ -1,5 +1,6 @@
-"""A small synthetic cohort for the release tests (SPEC §13): an active ethics approval, a fresh OPT_OUT
-list, three licensees, passed re-identification tests for CR and MR, and finalised records:
+"""A small synthetic cohort for the release tests (SPEC §13): an ethics approval recorded by attestation
+(CR-02: reference ``EC-TEST-REL`` and date only; no OPT_OUT list), three licensees, passed
+re-identification tests for CR and MR, and finalised records:
 
 - group A: 52 CR CHEST (female, 40-44, NORMAL), enough for a 50-record re-identification sample;
 - group B: 4 CR HAND, a group below k = 5 (T11);
@@ -25,9 +26,9 @@ from app.auth.errors import Actor
 from app.deid import pseudonyms as ps
 from app.services.context import ServiceContext
 from app.services.governance import licensees, reid_tests
-from app.services.governance.ethics import ApprovalInput, record_approval
-from app.services.records.withdraw import add_flags
+from app.services.governance.ethics import record_approval
 from tests.deid.helpers import write_study
+from tests.helpers.approvals import attested
 from tests.services.conftest import approve_finalise, ingest_folder, make_ctx
 
 CUSTODIAN = Actor("u_custodian", frozenset({"custodian"}))
@@ -36,24 +37,7 @@ TODAY = dt.date.today()
 GROUPS = {"A": ("CR", "CHEST", 52), "B": ("CR", "HAND", 4), "C": ("MR", "KNEE", 6)}
 
 
-def approval(**kw: Any) -> ApprovalInput:
-    d = dt.date
-    base: dict[str, Any] = {
-        "committee_name": "Synthetic Test EC",
-        "approval_ref": "EC-TEST-REL",
-        "protocol_version": "1.0",
-        "approval_date": d(2026, 1, 1),
-        "expiry_date": d(2028, 1, 1),
-        "archive_start": d(2020, 1, 1),
-        "waiver_cutoff": d(2026, 12, 31),
-        "cohort_cap": 1000,
-        "cap_unit": "studies",
-        "notice_start": d(2026, 1, 1),
-        "optout_window_days": 60,
-        "legal_opinion": True,
-        "legal_opinion_date": d(2026, 1, 2),
-    }
-    return ApprovalInput(**{**base, **kw})
+REF = "EC-TEST-REL"
 
 
 def licensee(**kw: Any) -> licensees.LicenseeInput:
@@ -99,8 +83,7 @@ class Cohort:
 
 def _build(root: Path, key: bytes) -> dict[str, list[str]]:
     ctx = make_ctx(root)
-    record_approval(ctx, approval(), CUSTODIAN.user_id)
-    add_flags(ctx, "OPT_OUT", [("P000000000000", None, None)], CUSTODIAN.user_id)  # fresh list (G3)
+    record_approval(ctx, attested(ref=REF), CUSTODIAN.user_id)
     patients = {}
     for g, (modality, part, n) in GROUPS.items():
         patients[g] = _patients(key, g, n)

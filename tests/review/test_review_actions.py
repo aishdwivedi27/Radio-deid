@@ -16,10 +16,9 @@ import pytest
 from app.services.governance.ethics import CAP_MESSAGE
 from app.services.jobs import run
 from app.store.models.records import RecordVersion
-from tests.api.conftest import GOOD
-from tests.api.test_governance_audit import APPROVAL
 from tests.deid.helpers import write_study
 from tests.deid.test_phi_leak_core import PLANTED, _leaks
+from tests.helpers.approvals import legacy_approval
 from tests.helpers.outputs import assert_outputs_consistent
 from tests.jobs.conftest import folder_files, upload
 from tests.review.conftest import Site, approve, audit_actions, pending_ids, ready_body, start_job
@@ -205,13 +204,9 @@ def test_stale_version_and_auto_qa_failed_refused(site: Site) -> None:
     assert r.status_code == 409 and r.json()["error"] == "auto_qa_failed"
 
 
-def test_cohort_cap_holds_the_record(site: Site) -> None:  # SPEC §5.3 step 2 over the API
+def test_cohort_cap_holds_the_record(site: Site) -> None:  # SPEC §5.3 step 2; a pre-CR-02 approval's cap
     rid = _one(site)
-    cust = site.clients["custodian"]
-    assert (
-        cust.post("/api/ethics/approval", json={**APPROVAL, "cohort_cap": 0, "password": GOOD}).status_code
-        == 200
-    )
+    legacy_approval(site.ctx, cohort_cap=0)
     rev = site.clients["reviewer"]
     r = rev.post(f"/api/pending/{rid}/approve", json=ready_body(rev, rid))
     assert r.status_code == 409 and r.json()["error"] == "held" and r.json()["message"] == CAP_MESSAGE

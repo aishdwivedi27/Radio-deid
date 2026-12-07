@@ -22,14 +22,10 @@ from app.store import audit
 from app.store.repos import settings as cfg
 from tests.api.conftest import BAD_GUESS, GOOD, Station
 from tests.deid.helpers import write_study
+from tests.helpers.approvals import ATTESTED_JSON
 from tests.services.conftest import FAST, ingest_folder
 
-APPROVAL = {
-    "committee_name": "Demo EC", "approval_ref": "EC-DEMO-001", "protocol_version": "1.0",
-    "approval_date": "2026-09-01", "expiry_date": "2027-09-01", "archive_start": "2020-01-01",
-    "waiver_cutoff": "2026-12-31", "cohort_cap": 1000, "cap_unit": "studies", "notice_start": "2026-09-01",
-    "optout_window_days": 60, "legal_opinion": True, "legal_opinion_date": "2026-09-02",
-}  # fmt: skip
+APPROVAL = ATTESTED_JSON  # CR-02: attestation, reference number and approval date only
 Staffed = tuple[Station, dict[str, TestClient]]
 
 
@@ -44,8 +40,15 @@ def test_leaving_preapproval_needs_custodian_and_password(staffed: Staffed) -> N
     assert err.value.status == 409
     cust = clients["custodian"]
     assert cust.post("/api/ethics/approval", json={**APPROVAL, "password": BAD_GUESS}).status_code == 403
-    bad = {**APPROVAL, "optout_window_days": 30, "password": GOOD}
-    assert cust.post("/api/ethics/approval", json=bad).status_code == 400
+    unticked = {**APPROVAL, "attested": False, "password": GOOD}
+    assert cust.post("/api/ethics/approval", json=unticked).status_code == 400
+    no_ref = {**APPROVAL, "approval_ref": "  ", "password": GOOD}
+    assert cust.post("/api/ethics/approval", json=no_ref).status_code == 400
+    future = {**APPROVAL, "approval_date": "2999-01-01", "password": GOOD}
+    assert cust.post("/api/ethics/approval", json=future).status_code == 400
+    letter = {**APPROVAL, "committee_name": "Demo EC", "expiry_date": "2027-09-01", "password": GOOD}
+    assert cust.post("/api/ethics/approval", json=letter).status_code == 422  # no other letter detail
+    assert clients["admin"].get("/api/status").json()["preapproval"] is True
     assert clients["admin"].get("/api/status").json()["preapproval"] is True
     r = cust.post("/api/ethics/approval", json={**APPROVAL, "password": GOOD})
     assert r.status_code == 200 and r.json()["preapproval"] is False
@@ -67,11 +70,13 @@ def test_t6_staff_vip_import_excludes_and_stores_no_raw_id(staffed: Staffed, tmp
     assert r.status_code == 200 and r.json()["withdrawn"] == 0
     bad = b"uhid\n\n"
     r = clients["custodian"].post(
-        "/api/lists/OPT_OUT", content=b"uhid\n ,\n", headers={"Content-Type": "text/csv"}
+        "/api/lists/STAFF_VIP", content=b"uhid\n ,\n", headers={"Content-Type": "text/csv"}
     )
     assert r.status_code == 400 and "row 2" in r.text
-    assert clients["custodian"].post("/api/lists/OPT_OUT", content=bad,
+    assert clients["custodian"].post("/api/lists/MEDICO_LEGAL", content=bad,
                                      headers={"Content-Type": "text/csv"}).status_code == 400  # fmt: skip
+    r = clients["custodian"].post("/api/lists/OPT_OUT", content=body, headers={"Content-Type": "text/csv"})
+    assert r.status_code == 400 and r.json()["error"] == "list_type"  # CR-02: kept outside the app
     write_study(tmp_path / "in" / "s1", 1, patient_id=raw)
     [res] = ingest_folder(station.ctx, tmp_path / "in" / "s1", _key(station), FAST)
     assert res.status == "excluded" and res.record and res.record.screen.reason == "STAFF_VIP"  # type: ignore[union-attr]

@@ -4,7 +4,10 @@ The Custodian uploads a CSV keyed by UHID (column ``uhid``; CONSENT lists add ``
 optional ``consent_date`` YYYY-MM-DD). The body is parsed in memory only: nothing is written to disk, so
 there is no staging copy to wipe. Each UHID becomes ``patient_code`` = HMAC("patient:" + UHID) at once and
 the raw values are dropped; errors name row numbers, never values. Lists are append-only (a new list
-version per import). OPT_OUT and STAFF_VIP imports then withdraw matching finalised records.
+version per import). STAFF_VIP imports then withdraw matching finalised records.
+
+CR-02 (D-065): the OPT_OUT list is kept by the centre outside the app and is no longer imported. OPT_OUT
+flags and withdrawals imported before CR-02 stay in force (append-only).
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ from app.services.context import ServiceContext
 from app.services.records.withdraw import LIST_TYPES, FlagResult, add_flags
 from app.store.repos import governance as gov
 
+IMPORTABLE = tuple(t for t in LIST_TYPES if t != "OPT_OUT")  # CR-02
 MAX_BYTES = 5 * 1024 * 1024
 _ID_COLUMNS = ("uhid", "patient_id", "patientid")
 
@@ -73,8 +77,8 @@ def parse_csv(body: bytes, list_type: str, key: bytes) -> list[Entry]:
 
 def import_list(ctx: ServiceContext, actor: Actor, list_type: str, body: bytes) -> FlagResult:
     access.check(ctx, actor, "lists.import", "lists.import")
-    if list_type not in LIST_TYPES:
-        raise bad_request("list type must be OPT_OUT, STAFF_VIP, MEDICO_LEGAL or CONSENT", "list_type")
+    if list_type not in IMPORTABLE:
+        raise bad_request(f"list type must be {', '.join(IMPORTABLE)}", "list_type")
     if not ctx.paths.key_path.exists():
         raise AppError(409, "no_key", "The Custodian must create the key first.")
     entries = parse_csv(body, list_type, load_or_create_key(ctx.paths.key_path))
@@ -82,7 +86,7 @@ def import_list(ctx: ServiceContext, actor: Actor, list_type: str, body: bytes) 
 
 
 def versions(ctx: ServiceContext, actor: Actor) -> dict[str, object]:
-    """List versions, newest first, and the last import per type (G3 freshness, SPEC §13.3). Counts only."""
+    """List versions, newest first, and the last import per importable type. Counts only."""
     access.check(ctx, actor, "lists.import", "lists.view")
     with ctx.db.session() as s:
         rows = [
@@ -93,4 +97,4 @@ def versions(ctx: ServiceContext, actor: Actor) -> dict[str, object]:
     last: dict[str, object] = {}
     for r in rows:
         last.setdefault(str(r["list_type"]), r["imported_at"])
-    return {"versions": rows, "last_import": {t: last.get(t) for t in LIST_TYPES}}
+    return {"versions": rows, "last_import": {t: last.get(t) for t in IMPORTABLE}}

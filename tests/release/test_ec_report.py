@@ -150,7 +150,9 @@ def test_report_contents(cohort: Cohort) -> None:  # TR-ECR-01
     assert any(r["records"] == "62" for r in sec["allowlist_rules"] if r["category"] == "in_use")
     assert [r["category"] for r in sec["key_events"]] == ["key.backup_requested"]
     head = {r["category"]: r["ref_id"] for r in sec["report"]}
-    assert head["ethics_approval_ref"] == "EC-TEST-REL" and head["protocol_version"] == "1.0"
+    assert head["ethics_approval_ref"] == "EC-TEST-REL" and head["approval_date"] == "2026-01-01"
+    assert head["protocol_version"] == ""  # CR-02: not stored for an attested approval
+    assert "attested by the Custodian, letter held on file" in md
     for title in (
         "## Releases",
         "By licensee:",

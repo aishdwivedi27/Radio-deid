@@ -7,6 +7,11 @@ There is no parameter that skips a check: a release is packaged only when no res
 Applicability: a release runs G1-G11 (G4 and G6 for licensee and annotator types, G5 for type licensee);
 a re-identification sample runs G1, G3, G7, G8, G9, G10 (SPEC §13.7); a catalogue runs G1, G2, G3, G7,
 G8 (met by ``<k`` cells), G9, G10 and G11 (type licensee or annotator, any channel).
+
+CR-02 (D-065): an approval recorded by attestation stores only its reference and date, so G1 checks that
+it is active, G2 (opt-out notice and window) and the G9 cap are ``n/a`` and G3 (OPT_OUT list) is always
+``n/a``: opt-out, expiry and legal opinion are the centre's responsibility outside the app. An approval
+recorded before CR-02 keeps its expiry, legal opinion, notice and cap, and G1, G2 and G9 still check them.
 """
 
 from __future__ import annotations
@@ -28,12 +33,13 @@ REID_MIN, REID_MAX = 50, 100
 @dataclass(frozen=True)
 class ApprovalFacts:
     active: bool = False
+    attested: bool = False  # CR-02: recorded by attestation; the fields below are then not stored
     expiry: dt.date | None = None
     legal_opinion: bool = False
     notice_start: dt.date | None = None
     optout_window_days: int = 0
     cohort_refs: frozenset[str] = frozenset()
-    cap: int = 0
+    cap: int | None = None  # None: no cap stored (attested approval)
     cap_unit: str = "studies"
 
 
@@ -56,8 +62,6 @@ class GateInput:
     today: dt.date
     approval: ApprovalFacts
     licensee: LicenseeFacts
-    optout_imported: dt.date | None = None
-    freshness_days: int = 30
     k: int = 5
     modalities: frozenset[str] = frozenset()
     passed_reid: frozenset[str] = frozenset()
@@ -102,6 +106,8 @@ def _g1(i: GateInput) -> Outcome:
     a = i.approval
     if not a.active:
         return False, "no active ethics approval (pre-approval mode)"
+    if a.attested:
+        return True, "approval attested by the Custodian; letter, expiry and legal opinion held by the centre"
     if a.expiry is None or a.expiry < i.today:
         return False, "ethics approval expired"
     if not a.legal_opinion:
@@ -109,8 +115,13 @@ def _g1(i: GateInput) -> Outcome:
     return True, "approval active; legal opinion recorded"
 
 
-def _g2(i: GateInput) -> Outcome:
+NOT_IN_APP = "handled by the centre outside the app (CR-02)"
+
+
+def _g2(i: GateInput) -> Outcome | None:
     a = i.approval
+    if a.attested:
+        return None  # n/a: opt-out notice and window
     if a.notice_start is None:
         return False, "no notice start date"
     opens = a.notice_start + dt.timedelta(days=a.optout_window_days)
@@ -119,13 +130,8 @@ def _g2(i: GateInput) -> Outcome:
     return True, f"opt-out window ended {opens.isoformat()}"
 
 
-def _g3(i: GateInput) -> Outcome:
-    if i.optout_imported is None:
-        return False, "no OPT_OUT list imported"
-    age = (i.today - i.optout_imported).days
-    if age > i.freshness_days:
-        return False, f"OPT_OUT list is {age} days old (limit {i.freshness_days})"
-    return True, f"OPT_OUT list refreshed {age} days ago"
+def _g3(i: GateInput) -> Outcome | None:
+    return None  # n/a: the OPT_OUT list is not imported into the app (CR-02)
 
 
 def _g4(i: GateInput) -> Outcome:
@@ -179,6 +185,8 @@ def _g8(i: GateInput) -> Outcome:
 def _g9(i: GateInput) -> Outcome:
     if i.outside_cohort:
         return False, f"{i.outside_cohort} record(s) outside the approved cohort"
+    if i.approval.cap is None:
+        return True, "inside the approved cohort (no cap stored, CR-02)"
     if i.cohort_used > i.approval.cap:
         return False, f"cohort count {i.cohort_used} exceeds the cap {i.approval.cap} {i.approval.cap_unit}"
     return True, "inside the approved cohort and cap"
@@ -203,7 +211,7 @@ def _g11(i: GateInput) -> Outcome:
     return True, f"release on channel {lic.channel}"
 
 
-RULES: dict[str, Callable[[GateInput], Outcome]] = {
+RULES: dict[str, Callable[[GateInput], Outcome | None]] = {  # None: n/a, handled outside the app
     "G1": _g1, "G2": _g2, "G3": _g3, "G4": _g4, "G5": _g5, "G6": _g6,
     "G7": _g7, "G8": _g8, "G9": _g9, "G10": _g10, "G11": _g11,
 }  # fmt: skip
@@ -227,6 +235,10 @@ def evaluate(i: GateInput) -> GateReport:
         if not _applies(check, i):
             report.results.append(GateResult(check, "n/a", "does not apply to this export"))
             continue
-        ok, reason = RULES[check](i)
+        outcome = RULES[check](i)
+        if outcome is None:
+            report.results.append(GateResult(check, "n/a", NOT_IN_APP))
+            continue
+        ok, reason = outcome
         report.results.append(GateResult(check, "pass" if ok else "fail", reason))
     return report
