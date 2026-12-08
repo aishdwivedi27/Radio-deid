@@ -102,8 +102,13 @@ def test_chest_cr_small_font_verified() -> None:  # Phase 0 baseline FAIL (10 px
     arr[m] = arr.min()  # MONOCHROME1: bright text
     ds.PixelData = arr.astype(ds.pixel_array.dtype).tobytes()
     r = mask.mask_dataset(ds)
-    assert r.regions >= 3 and r.verified and mask.text_remaining(ds) == 0
-    assert (ds.pixel_array[m] == round(float(ds.WindowCenter))).all()  # mid-grey box, visible (D-075)
+    assert r.regions >= 3 and r.verified  # the kept 58Y/M is not counted (D-076)
+    grey = round(float(ds.WindowCenter))
+    name = _draw(arr.shape[1], arr.shape[0], [(55, 57, 13, "SHARMA RAMESH KUMAR")])
+    others = _draw(arr.shape[1], arr.shape[0], [(55, 57 + 46 * i, 13, t) for i, t in enumerate(lines) if i])
+    assert (ds.pixel_array[name] == grey).all() and (ds.pixel_array[others] == grey).all()  # grey (D-075)
+    age = m & ~name & (np.arange(arr.shape[0])[:, None] < 90)  # the "58Y/M" pixels of line 1
+    assert age.any() and (ds.pixel_array[age] == arr.min()).mean() > 0.9  # age/sex kept (D-076)
 
 
 def test_grey_fill_window_centre_or_middle() -> None:  # D-075
@@ -116,3 +121,50 @@ def test_grey_fill_window_centre_or_middle() -> None:  # D-075
     y.WindowCenter = 999999  # outside the image's values
     assert mask.grey_fill(y, a[None, ...], 1) == (int(a.min()) + int(a.max())) // 2
     assert mask.grey_fill(y, a[None, ...], 3) == 128
+
+
+def test_age_sex_tokens() -> None:  # D-076
+    for t in ("58Y/M", "58 Y / M", "64 YRS", "F/45Y", "45/F", "58y", "72 YEARS M"):
+        assert detect.is_kept_age_sex(t, 0.9), t
+    assert not detect.is_kept_age_sex("58Y/M", 0.5)  # read without confidence
+    assert not detect.is_kept_age_sex("92Y/F", 0.99)  # 90+: masked like the header cap
+    assert not detect.is_kept_age_sex("SHARMA 58Y/M", 0.99)  # not the whole box
+    assert detect.age_sex_span("SHARMA RAMESH KUMAR 58Y/M") == (20, 25)
+    assert detect.age_sex_span("UHID-778812 01/09/2026") is None
+    assert detect.age_sex_span("58Y/M 61Y/F") is None  # two tokens: keep neither
+
+
+def _line(text: str, x0: int = 100, cw: int = 10) -> np.ndarray:
+    """Fake 8-bit frame: one ink block per character (cw px each, 1 px gaps), blank for spaces."""
+    f = np.zeros((100, 500), np.uint8)
+    for c, ch in enumerate(text):
+        if ch != " ":
+            f[12:28, x0 + cw * c + 1 : x0 + cw * (c + 1) - 1] = 255
+    return f
+
+
+def test_split_keeps_only_the_token(monkeypatch: pytest.MonkeyPatch) -> None:  # D-076
+    text = "SHARMA RAMESH KUMAR 58Y/M"  # 25 characters, 10 px each from x=100; token from character 20
+    line = [[100, 10], [350, 10], [350, 30], [100, 30]]
+    lone = [[400, 10], [450, 10], [450, 30], [400, 30]]
+    monkeypatch.setattr(engine, "run", lambda img: [(line, text, 0.95), (lone, "64 YRS", 0.9)])
+    frame = _line(text)
+    masks, keeps = detect.detect_split(frame)
+    (kx0, ky0, kx1, ky1) = keeps[0]
+    assert 289 <= kx0 <= 301 and kx1 == 351  # starts in the blank gap after KUMAR, ends with the line
+    assert not frame[:, kx0:kx1][:, : 301 - kx0].any()  # no pixel of KUMAR inside the kept area
+    assert masks == [(100, 10, kx0, 31)] and keeps[1] == (400, 10, 451, 31)
+    assert detect.detect(frame) == [(100, 10, 351, 31)]  # re-OCR alone: the whole line counts
+    monkeypatch.setattr(engine, "run", lambda img: [(line, text, 0.6)])
+    assert detect.detect_split(frame) == ([(100, 10, 351, 31)], [])  # read without confidence: all masked
+    monkeypatch.setattr(engine, "run", lambda img: [(line, text, 0.95)])
+    solid = frame.copy()
+    solid[12:28, 100:351] = 255  # no gap between the words: nothing kept
+    assert detect.detect_split(solid) == ([(100, 10, 351, 31)], [])
+
+
+def test_reocr_ignores_the_kept_area_only(monkeypatch: pytest.MonkeyPatch) -> None:  # D-076
+    frames = np.zeros((1, 100, 500), np.uint16)
+    monkeypatch.setattr(mask, "detect", lambda f: [(300, 12, 340, 28), (10, 60, 90, 80)])
+    assert mask.count_text(frames, False, [0], [(297, 10, 351, 31)]) == 1  # the other text still counts
+    assert mask.count_text(frames, False, [0]) == 2

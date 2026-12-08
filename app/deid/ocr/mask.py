@@ -7,7 +7,9 @@ Port of ``reference/deid_prototype/ocr_mask.mask_dataset``:
 - a box centred inside the image area (beyond the outer 12% border on every side) raises review flag A7-I;
 - cine: first, middle and last frames OCR'd, the union masked on every frame;
 - masks on neighbouring lines merged into one block (no staircase outline for the detector to read);
-- re-OCR on the masked frames; anything left fails A7 (the record, not just the image; DECISIONS D-013).
+- re-OCR on the masked frames; anything left fails A7 (the record, not just the image; DECISIONS D-013);
+- the patient's burned-in age/sex is left readable (owner, D-076): the token's area, read with confidence on
+  the full line, is restored after masking and the re-OCR ignores what it finds inside that area.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from pydicom.dataset import Dataset
 from pydicom.multival import MultiValue
 from pydicom.uid import ExplicitVRLittleEndian
 
-from app.deid.ocr.detect import Box, detect, to8
+from app.deid.ocr.detect import Box, detect, detect_split, to8
 
 BORDER_FRACTION = 0.12
 PAD = 6
@@ -87,12 +89,23 @@ def _frames(ds: Dataset) -> tuple[np.ndarray, bool, list[int]]:
     return frames, mono1, sorted({0, len(frames) // 2, len(frames) - 1})
 
 
-def count_text(frames: np.ndarray, mono1: bool, sample: list[int]) -> int:
-    return sum(len(detect(to8(frames[i], mono1))) for i in sample)
+def _inside(box: Box, keep: Box, slack: int) -> bool:
+    return (
+        box[0] >= keep[0] - slack and box[1] >= keep[1] - slack
+        and box[2] <= keep[2] + slack and box[3] <= keep[3] + slack
+    )  # fmt: skip
+
+
+def count_text(frames: np.ndarray, mono1: bool, sample: list[int], keeps: list[Box] | None = None) -> int:
+    """Text boxes the OCR finds, except those lying inside a kept age/sex area (D-076): the first pass read
+    that area confidently as the token; read alone, a small token is often misread."""
+    found = [b for i in sample for b in detect(to8(frames[i], mono1))]
+    return sum(not any(_inside(b, k, PAD) for k in keeps or []) for b in found)
 
 
 def text_remaining(ds: Dataset) -> int:
-    """OCR detections left on a written dataset (confident markers excluded). Used by QA and tests."""
+    """OCR detections left on a written dataset (confident markers excluded). It does not know which areas
+    were kept as age/sex (D-076), so QA uses the masking pass's own count (``MaskResult.remaining``)."""
     frames, mono1, sample = _frames(ds)
     return count_text(frames, mono1, sample)
 
@@ -118,21 +131,32 @@ def mask_dataset(ds: Dataset) -> MaskResult:
     """Mask burned-in text in place (in memory). Never stores or returns the text itself."""
     frames, mono1, sample = _frames(ds)
     boxes: list[Box] = []
+    keeps: list[Box] = []
     for i in sample:
-        boxes += detect(to8(frames[i], mono1))
+        found, kept = detect_split(to8(frames[i], mono1))
+        boxes += found
+        keeps += kept
     if not boxes:
         return MaskResult(regions=0, remaining=0, interior=0)
-    arr = np.array(frames, copy=True)
     spp = int(ds.get("SamplesPerPixel", 1) or 1)
-    fill = grey_fill(ds, arr, spp)
-    height, width = arr.shape[1], arr.shape[2]
+    height, width = frames.shape[1], frames.shape[2]
     interior = sum(is_interior(b, width, height) for b in boxes)
+    arr = _masked(frames, boxes, keeps, grey_fill(ds, frames, spp))
+    remaining = count_text(arr, mono1, sample, keeps)
+    _store(ds, arr, nframes=len(frames), spp=spp)
+    return MaskResult(regions=len(boxes), remaining=remaining, interior=interior)
+
+
+def _masked(frames: np.ndarray, boxes: list[Box], keeps: list[Box], fill: int) -> np.ndarray:
+    """Frames with ``boxes`` masked (widened, merged) and the ``keeps`` areas put back as they were."""
+    arr = np.array(frames, copy=True)
+    height, width = arr.shape[1], arr.shape[2]
     gap = max(b[3] - b[1] for b in boxes)  # up to one line height between lines
     for x0, y0, x1, y1 in merge_blocks([widen(b, width, height) for b in boxes], gap):
         arr[:, y0:y1, x0:x1, ...] = fill
-    remaining = count_text(arr, mono1, sample)
-    _store(ds, arr, nframes=len(frames), spp=spp)
-    return MaskResult(regions=len(boxes), remaining=remaining, interior=interior)
+    for x0, y0, x1, y1 in keeps:
+        arr[:, y0:y1, x0:x1, ...] = frames[:, y0:y1, x0:x1, ...]
+    return arr
 
 
 def _store(ds: Dataset, arr: np.ndarray, nframes: int, spp: int) -> None:
