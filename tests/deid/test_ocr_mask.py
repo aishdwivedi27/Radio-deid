@@ -103,3 +103,16 @@ def test_chest_cr_small_font_verified() -> None:  # Phase 0 baseline FAIL (10 px
     ds.PixelData = arr.astype(ds.pixel_array.dtype).tobytes()
     r = mask.mask_dataset(ds)
     assert r.regions >= 3 and r.verified and mask.text_remaining(ds) == 0
+    assert (ds.pixel_array[m] == round(float(ds.WindowCenter))).all()  # mid-grey box, visible (D-075)
+
+
+def test_grey_fill_window_centre_or_middle() -> None:  # D-075
+    x, a, m = _xray([(40, 2250, 11, "PATEL ANANYA 9839001122")])
+    r = mask.mask_dataset(x)  # no window: middle of the image's range
+    assert r.verified and (x.pixel_array[m] == (int(a.min()) + int(a.max())) // 2).all()
+    y = Dataset()
+    y.WindowCenter = pydicom.multival.MultiValue(float, [1200.0, 900.0])
+    assert mask.grey_fill(y, a[None, ...], 1) == 1200
+    y.WindowCenter = 999999  # outside the image's values
+    assert mask.grey_fill(y, a[None, ...], 1) == (int(a.min()) + int(a.max())) // 2
+    assert mask.grey_fill(y, a[None, ...], 3) == 128

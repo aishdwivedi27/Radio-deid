@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from pydicom.dataset import Dataset
+from pydicom.multival import MultiValue
 from pydicom.uid import ExplicitVRLittleEndian
 
 from app.deid.ocr.detect import Box, detect, to8
@@ -96,6 +97,23 @@ def text_remaining(ds: Dataset) -> int:
     return count_text(frames, mono1, sample)
 
 
+def grey_fill(ds: Dataset, arr: np.ndarray, spp: int) -> int:
+    """Mid-grey on screen, so a reviewer can see what was masked (owner, D-075). Greyscale: the window
+    centre (exactly mid-grey at the default display) when it lies inside the image's values, else the middle
+    of the image's range; MONOCHROME1 and 2 alike. Colour: 128 in every channel."""
+    if spp != 1:
+        return 128
+    lo, hi = int(arr.min()), int(arr.max())
+    centre = ds.get("WindowCenter")
+    if isinstance(centre, MultiValue):
+        centre = centre[0] if len(centre) else None
+    try:
+        value = round(float(centre)) if centre is not None else None
+    except (TypeError, ValueError):
+        value = None
+    return value if value is not None and lo <= value <= hi else (lo + hi) // 2
+
+
 def mask_dataset(ds: Dataset) -> MaskResult:
     """Mask burned-in text in place (in memory). Never stores or returns the text itself."""
     frames, mono1, sample = _frames(ds)
@@ -106,7 +124,7 @@ def mask_dataset(ds: Dataset) -> MaskResult:
         return MaskResult(regions=0, remaining=0, interior=0)
     arr = np.array(frames, copy=True)
     spp = int(ds.get("SamplesPerPixel", 1) or 1)
-    fill = (arr.max() if mono1 else arr.min()) if spp == 1 else 0
+    fill = grey_fill(ds, arr, spp)
     height, width = arr.shape[1], arr.shape[2]
     interior = sum(is_interior(b, width, height) for b in boxes)
     gap = max(b[3] - b[1] for b in boxes)  # up to one line height between lines
