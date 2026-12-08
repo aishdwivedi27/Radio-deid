@@ -54,3 +54,6 @@ reference/.venv/
 # Playwright end-to-end runs (throwaway station, results)
 web/e2e/.run/
 web/e2e/.results/
+
+# ---- Vendored OHIF viewer build (D-071): filled by tools/vendor_ohif.py, shipped by the release build ----
+/vendor/

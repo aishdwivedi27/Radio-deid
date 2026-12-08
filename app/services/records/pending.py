@@ -209,6 +209,23 @@ def preview_png(ctx: ServiceContext, actor: Actor, record_id: str) -> bytes:
     return path.read_bytes()
 
 
+def latest_pending_version(ctx: ServiceContext, record_id: str) -> int:
+    with ctx.db.session() as s:
+        ver = _latest_pending(s, record_id)
+        if ver is None:
+            raise not_found("No such pending record.")
+        return ver.version
+
+
+def pending_image_ids(ctx: ServiceContext, record_id: str, version: int) -> list[str]:
+    """Image IDs of the record's latest pending version, in order; 404 once that version is no longer it."""
+    with ctx.db.session() as s:
+        ver = _latest_pending(s, record_id)
+        if ver is None or ver.version != version:
+            raise not_found("This viewer link has expired. Open the viewer again from the review screen.")
+        return list(json.loads(ver.row_json).get("image_ids") or [])
+
+
 def image_path(ctx: ServiceContext, record_id: str, image_id: str) -> tuple[Path, int]:
     """The de-identified pending DICOM file of one image of the latest pending version, and that version."""
     if not IMAGE_ID.match(image_id or "") or not image_id.startswith(f"{record_id}-"):

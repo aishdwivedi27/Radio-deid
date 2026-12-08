@@ -15,6 +15,9 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PORT = 8765
+DEFAULT_VIEWER_PORT = 8766  # the local OHIF DICOM viewer (D-071)
+# The vendored OHIF build: not in git; tools/vendor_ohif.py fills it and the release build copies it.
+OHIF_DIR = Path(__file__).resolve().parents[1] / "vendor" / "ohif"
 LOOPBACK = "127.0.0.1"
 
 
@@ -29,6 +32,7 @@ class Settings:
     app_data_dir: Path
     input_roots: tuple[Path, ...] = field(default_factory=tuple)
     port: int = DEFAULT_PORT
+    viewer_port: int = DEFAULT_VIEWER_PORT
     bind_address: str = LOOPBACK
     upload_max_file_mb: int = 4096  # one uploaded file (Phase 4 upload jobs)
     upload_max_total_gb: int = 200  # one upload job
@@ -114,12 +118,17 @@ def build_settings(raw: dict[str, Any]) -> Settings:
     for root in input_roots:
         if _is_within(root, app_data_dir) or _is_within(root, output_root):
             raise ConfigError("an input root must not be inside app_data or output")
+    port = _validate_port(raw.get("port", DEFAULT_PORT))
+    viewer_port = _validate_port(raw.get("viewer_port", port + 1))  # 8766 by default (D-071)
+    if viewer_port == port:
+        raise ConfigError("viewer_port must differ from port")
     return Settings(
         data_root=data_root,
         output_root=output_root,
         app_data_dir=app_data_dir,
         input_roots=input_roots,
-        port=_validate_port(raw.get("port", DEFAULT_PORT)),
+        port=port,
+        viewer_port=viewer_port,
         bind_address=_validate_bind(str(raw.get("bind_address", LOOPBACK))),
         upload_max_file_mb=_positive(raw, "upload_max_file_mb", 4096),
         upload_max_total_gb=_positive(raw, "upload_max_total_gb", 200),
@@ -133,6 +142,7 @@ _ENV_KEYS = (
     "app_data_dir",
     "input_roots",
     "port",
+    "viewer_port",
     "bind_address",
     "upload_max_file_mb",
     "upload_max_total_gb",

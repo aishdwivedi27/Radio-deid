@@ -133,6 +133,22 @@ def wheelhouse(stage: Path, entries: list[release_lock.Entry], plat: str, cache:
     return len(wheels)
 
 
+def copy_viewer(stage: Path, allow_missing: bool, log: Log, source: Path = REPO / "vendor" / "ohif") -> None:
+    """The vendored OHIF build (D-071): checked against its MANIFEST.sha256, then copied to vendor/ohif."""
+    manifest = source / "MANIFEST.sha256"
+    if not manifest.is_file():
+        if allow_missing:
+            log("viewer: vendor/ohif missing, release built without the DICOM viewer")
+            return
+        raise SystemExit("build failed: vendor/ohif missing (run tools/vendor_ohif.py --from <OHIF build>)")
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        digest, name = line.split("  ", 1)
+        if sha256(source / name) != digest:
+            raise SystemExit(f"build failed: vendor/ohif/{name} does not match MANIFEST.sha256")
+    shutil.copytree(source, stage / "vendor" / "ohif")
+    log("viewer: vendor/ohif copied (manifest checked)")
+
+
 def write_checksums(stage: Path) -> Path:
     lines = [
         f"{sha256(p)}  {p.relative_to(stage).as_posix()}"
@@ -167,6 +183,7 @@ def build(args: argparse.Namespace, log: Log = print) -> Path:
     web_dist = REPO / "web" / "dist" if args.skip_web_build else build_web(log)
     copy_source(stage, web_dist, args.allow_missing_guides, log)
     make_reference(stage, log)
+    copy_viewer(stage, args.allow_missing_viewer, log)
     entries = release_lock.parse(REPO / "requirements.lock")
     release_lock.offline_lock(entries, stage / "requirements.lock")
     for plat in platforms:
@@ -187,6 +204,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--cache", type=Path, help="wheel download cache (default <out>/wheel-cache)")
     p.add_argument("--skip-web-build", action="store_true", help="use the existing web/dist")
     p.add_argument("--allow-missing-guides", action="store_true", help="CI: docs/ guides are git-ignored")
+    p.add_argument("--allow-missing-viewer", action="store_true", help="CI: vendor/ohif is git-ignored")
     return p.parse_args(argv)
 
 

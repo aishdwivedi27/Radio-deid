@@ -13,6 +13,7 @@ type Call = { method: string; url: string; body: unknown };
 let calls: Call[];
 let current: PendingDetail;
 let perms: string[];
+let viewerReply: Response;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -23,7 +24,7 @@ function answer(method: string, path: string): Response {
   if (path === "/api/pending/options") return json(200, OPTIONS);
   if (path === "/api/pending") return json(200, QUEUE);
   if (path === `/api/pending/${RID}` && method === "GET") return json(200, current);
-  if (path.endsWith("/open-viewer")) return json(409, { error: "no_viewer", message: "No program is set to open .dcm files on this computer. Install a DICOM viewer." });
+  if (path.endsWith("/viewer")) return viewerReply;
   if (path.endsWith("/approve")) return json(200, { status: "finalised" });
   if (path.endsWith("/reject")) return json(200, { status: "rejected" });
   if (path.endsWith("/centre-decision")) return json(200, { status: "accepted" });
@@ -34,6 +35,7 @@ beforeEach(() => {
   calls = [];
   current = detail();
   perms = ["exclusions.view", "pending.view", "records.review", "records.view", "releases.create"];
+  viewerReply = json(200, { url: "http://127.0.0.1:8766/viewer/dicomjson?url=x" });
   window.location.hash = `#/review/${RID}`;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
@@ -45,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const open = async () => {
@@ -141,7 +144,7 @@ describe("Review record", () => {
   });
 });
 
-describe("Full-size viewer (D-070)", () => {
+describe("Full-size viewer (D-070) and OHIF (D-071)", () => {
   it("opens the full-size viewer over the page; keys do not act behind it; Esc closes (D-070)", async () => {
     await open();
     const user = userEvent.setup();
@@ -153,11 +156,23 @@ describe("Full-size viewer (D-070)", () => {
     expect(within(dialog).getByRole("button", { name: "200%" }).getAttribute("aria-pressed")).toBe("true");
     await user.keyboard("a");
     expect(posts()).toHaveLength(0);
-    await user.click(within(dialog).getByRole("button", { name: "Open in DICOM viewer" }));
-    await waitFor(() => expect(within(dialog).getByRole("status").textContent).toMatch(/Install a DICOM viewer/));
-    expect(posts()[0].url).toMatch(/\/image\/.+\/open-viewer$/);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the record in OHIF in a new tab, or says why not (D-071)", async () => {
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    await open();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open in DICOM viewer" }));
+    await waitFor(() => expect(tab.location.href).toBe("http://127.0.0.1:8766/viewer/dicomjson?url=x"));
+    expect(tab.opener).toBeNull();
+    expect(posts()[0].url).toBe(`/api/pending/${RID}/viewer`);
+    viewerReply = json(409, { error: "viewer_not_installed", message: "The DICOM viewer is not installed on this station." });
+    await user.click(screen.getByRole("button", { name: "Open in DICOM viewer" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/not installed/));
+    expect(tab.close).toHaveBeenCalled();
   });
 });
 

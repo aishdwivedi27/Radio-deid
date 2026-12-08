@@ -124,12 +124,9 @@ def image(
     return Response(pending.image_png(ctx, actor, record_id, image_id, full), media_type="image/png")
 
 
-@router.post("/{record_id}/image/{image_id}/open-viewer")
+@router.post("/{record_id}/viewer")
 def open_viewer(
-    record_id: RecordId,
-    image_id: ImageId,
-    ctx: Ctx,
-    actor: Annotated[Actor, Depends(require("pending.view"))],
+    record_id: RecordId, ctx: Ctx, actor: Annotated[Actor, Depends(require("pending.view"))]
 ) -> dict[str, str]:
-    """Open the de-identified pending DICOM file in this computer's DICOM viewer (D-070)."""
-    return viewer.open_in_viewer(ctx, actor, record_id, image_id)
+    """A link to the record in the local OHIF DICOM viewer (D-071)."""
+    return viewer.open_viewer(ctx, actor, record_id)

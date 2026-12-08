@@ -37,6 +37,7 @@ EXEMPT = (
     "web/package-lock.json",
     "requirements.lock",
     "requirements-dev.lock",
+    "vendor/",  # third-party prebuilt bundles (OHIF, D-071): generated, not our code
 )
 
 

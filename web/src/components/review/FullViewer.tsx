@@ -4,15 +4,15 @@ interface Props {
   imageId: string;
   src: string;
   onClose: () => void;
-  onOpenViewer?: () => Promise<string>; // opens the DICOM file in the station's viewer; resolves to a message
+  onOpenViewer?: () => Promise<string>; // opens the record in the local OHIF viewer; resolves to a message
 }
 
 type Zoom = "fit" | 1 | 2;
 const ZOOMS: { value: Zoom; label: string }[] = [{ value: "fit", label: "Fit" }, { value: 1, label: "100%" }, { value: 2, label: "200%" }];
 
 // Full-screen check of one de-identified image at native pixels (D-070): fit / 100% / 200% with scrolling,
-// brightness and contrast (display only, like window/level), Esc closes. Optionally hands the DICOM file to
-// the station's own DICOM viewer.
+// brightness and contrast (display only, like window/level), Esc closes. Optionally opens the record in the
+// local OHIF DICOM viewer (D-071).
 export function FullViewer({ imageId, src, onClose, onOpenViewer }: Props) {
   const [zoom, setZoom] = useState<Zoom>("fit");
   const [brightness, setBrightness] = useState(100);

@@ -29,7 +29,11 @@ def main() -> int:
         [sys.executable, str(REPO / "tests" / "fixtures" / "make_sample_data.py"), str(inbox)], check=True
     )
     env = dict(
-        os.environ, DEID_DATA_ROOT=str(RUN / "data"), DEID_PORT=port, DEID_SETTINGS=str(RUN / "none.toml")
+        os.environ,
+        DEID_DATA_ROOT=str(RUN / "data"),
+        DEID_PORT=port,
+        DEID_VIEWER_PORT=str(int(port) + 1),  # never the station's viewer port (D-071)
+        DEID_SETTINGS=str(RUN / "none.toml"),
     )
     return subprocess.call([sys.executable, "-m", "app", "serve"], cwd=REPO, env=env)
 

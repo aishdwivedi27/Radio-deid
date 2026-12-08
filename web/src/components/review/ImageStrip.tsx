@@ -7,12 +7,12 @@ interface Props {
   viewed: Set<string>;
   needFullView: boolean;
   onFullView: (imageId: string) => void;
-  onOpenViewer?: (imageId: string) => Promise<string>; // pending records only: the station's DICOM viewer
+  onOpenViewer?: () => Promise<string>; // pending records only: the record in the local OHIF viewer (D-071)
 }
 
 // Thumbnails labelled with their image_id; click one to view it large. "Open full size" opens the native-size
 // PNG in a full-screen viewer, which the station records as viewed (A7-I needs every masked image opened at
-// full size, TR-REV-05). "Open in DICOM viewer" hands the de-identified file to the station's viewer (D-070).
+// full size, TR-REV-05). "Open in DICOM viewer" opens the whole record in the local OHIF viewer (D-071).
 export function ImageStrip({ images, viewed, needFullView, onFullView, onOpenViewer }: Props) {
   const [current, setCurrent] = useState(images[0]?.image_id ?? null);
   const [full, setFull] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function ImageStrip({ images, viewed, needFullView, onFullView, onOpenVie
               <button type="button" className="btn btn-secondary" onClick={() => openFull(shown)}>Open full size</button>{" "}
               {onOpenViewer ? (
                 <button type="button" className="btn btn-secondary"
-                  onClick={async () => { setViewerMsg("Opening…"); setViewerMsg(await onOpenViewer(shown.image_id)); }}>
+                  onClick={async () => { setViewerMsg("Opening…"); setViewerMsg(await onOpenViewer()); }}>
                   Open in DICOM viewer
                 </button>
               ) : null}
@@ -67,7 +67,7 @@ export function ImageStrip({ images, viewed, needFullView, onFullView, onOpenVie
       ) : null}
       {fullImage ? (
         <FullViewer imageId={fullImage.image_id} src={fullImage.full_url} onClose={() => setFull(null)}
-          onOpenViewer={onOpenViewer ? () => onOpenViewer(fullImage.image_id) : undefined} />
+          onOpenViewer={onOpenViewer} />
       ) : null}
     </section>
   );

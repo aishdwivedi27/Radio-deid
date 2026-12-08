@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ApiError } from "../../api/http";
-import { getPending, getReviewOptions, listPending, openInViewer, type PendingDetail, type ReviewOptions } from "../../api/review";
+import { getPending, getReviewOptions, listPending, viewerLink, type PendingDetail, type ReviewOptions } from "../../api/review";
 import { navigate, useLocation } from "../../app/router";
 import { useSession } from "../../app/session";
 import { ErrorNotice, Notice } from "../../components/common/Notice";
@@ -81,7 +81,7 @@ function Loaded({ d, options, ids, at, onReload }: LoadedProps) {
       <div className="review-grid">
         <div className="review-main">
           <ImageStrip images={d.images} viewed={dec.viewed} needFullView={d.full_view_required} onFullView={dec.markViewed}
-            onOpenViewer={(imageId) => openDicom(d.record_id, imageId)} />
+            onOpenViewer={() => openDicom(d.record_id)} />
           <AppendPreview preview={d.append_preview} />
         </div>
         <div className="review-side">
@@ -123,12 +123,18 @@ function useShortcuts(dec: Decision, canReview: boolean, submit: () => void, nex
   }, []);
 }
 
-// Hands the de-identified pending file to the station's DICOM viewer (D-070); resolves to a message to show.
-async function openDicom(rid: string, imageId: string): Promise<string> {
+// Opens the record in the local OHIF viewer (D-071) in a new tab; resolves to a message to show. The tab is
+// opened before the request so the browser does not block it as a pop-up.
+async function openDicom(rid: string): Promise<string> {
+  const tab = window.open("", "_blank");
   try {
-    await openInViewer(rid, imageId);
-    return "Opened in this computer's DICOM viewer.";
+    const { url } = await viewerLink(rid);
+    if (!tab) return "Allow pop-ups for this page to open the DICOM viewer.";
+    tab.opener = null;
+    tab.location.href = url;
+    return "Opened in the DICOM viewer (new tab).";
   } catch (e) {
+    tab?.close();
     return e instanceof ApiError ? e.message : "Could not open the DICOM viewer.";
   }
 }

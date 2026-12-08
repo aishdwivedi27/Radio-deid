@@ -49,6 +49,14 @@ def test_bad_port_refused(tmp_path: Path) -> None:
         build_settings({"data_root": str(tmp_path), "port": 80})
 
 
+def test_viewer_port(tmp_path: Path) -> None:  # D-071: the local OHIF viewer, app port + 1 by default
+    assert build_settings({"data_root": str(tmp_path)}).viewer_port == 8766
+    assert build_settings({"data_root": str(tmp_path), "port": 8775}).viewer_port == 8776
+    assert build_settings({"data_root": str(tmp_path), "viewer_port": 9000}).viewer_port == 9000
+    with pytest.raises(ConfigError, match="viewer_port must differ"):
+        build_settings({"data_root": str(tmp_path), "port": 9000, "viewer_port": 9000})
+
+
 def test_toml_then_env_override(tmp_path: Path) -> None:
     toml = tmp_path / "settings.toml"
     toml.write_text(f'data_root = "{tmp_path.as_posix()}"\nport = 9001\n', encoding="utf-8")

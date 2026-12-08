@@ -76,7 +76,7 @@ jobs:
           npm ci --prefix web
 
       - name: Build the release (this platform only; the IT guides are not in git)
-        run: .venv/bin/python tools/build_release.py --platforms current --allow-missing-guides
+        run: .venv/bin/python tools/build_release.py --platforms current --allow-missing-guides --allow-missing-viewer
 
       - name: Install, first run, update, uninstall
         shell: bash

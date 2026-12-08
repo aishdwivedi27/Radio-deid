@@ -94,7 +94,7 @@ def _site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, worker: bool) -> Iter
     inbox.mkdir(parents=True)
     outside.mkdir()
     settings = build_settings({"data_root": str(data), "port": 8765})
-    app = build_app(settings, web_dist=tmp_path / "no-web", worker=worker)
+    app = build_app(settings, web_dist=tmp_path / "no-web", worker=worker, viewer=False)
     with TestClient(app, base_url=BASE) as client:
         st = Station(app, client, data)
         run_setup(st)
