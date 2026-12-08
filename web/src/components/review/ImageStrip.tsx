@@ -1,19 +1,24 @@
 import { useState } from "react";
 import type { PendingImage } from "../../api/review";
+import { FullViewer } from "./FullViewer";
 
 interface Props {
   images: PendingImage[];
   viewed: Set<string>;
   needFullView: boolean;
   onFullView: (imageId: string) => void;
+  onOpenViewer?: (imageId: string) => Promise<string>; // pending records only: the station's DICOM viewer
 }
 
-// Thumbnails labelled with their image_id; click one to view it large. "Full size" loads the native-size PNG,
-// which the station records as viewed (A7-I needs every masked image opened at full size, TR-REV-05).
-export function ImageStrip({ images, viewed, needFullView, onFullView }: Props) {
+// Thumbnails labelled with their image_id; click one to view it large. "Open full size" opens the native-size
+// PNG in a full-screen viewer, which the station records as viewed (A7-I needs every masked image opened at
+// full size, TR-REV-05). "Open in DICOM viewer" hands the de-identified file to the station's viewer (D-070).
+export function ImageStrip({ images, viewed, needFullView, onFullView, onOpenViewer }: Props) {
   const [current, setCurrent] = useState(images[0]?.image_id ?? null);
   const [full, setFull] = useState<string | null>(null);
+  const [viewerMsg, setViewerMsg] = useState<string | null>(null);
   const shown = images.find((i) => i.image_id === current) ?? null;
+  const fullImage = images.find((i) => i.image_id === full) ?? null;
 
   function openFull(img: PendingImage) {
     setCurrent(img.image_id);
@@ -44,14 +49,25 @@ export function ImageStrip({ images, viewed, needFullView, onFullView }: Props) 
       </ul>
       {shown ? (
         <figure className="image-large">
-          <img src={full === shown.image_id ? shown.full_url : shown.url} alt={`Image ${shown.image_id}, large view`} />
+          <img src={shown.url} alt={`Image ${shown.image_id}, large view`} />
           <figcaption>
             <span className="mono">{shown.image_id}</span>{" "}
-            <button type="button" className="btn btn-secondary" onClick={() => openFull(shown)}>
-              Open full size
-            </button>
+            <span>
+              <button type="button" className="btn btn-secondary" onClick={() => openFull(shown)}>Open full size</button>{" "}
+              {onOpenViewer ? (
+                <button type="button" className="btn btn-secondary"
+                  onClick={async () => { setViewerMsg("Opening…"); setViewerMsg(await onOpenViewer(shown.image_id)); }}>
+                  Open in DICOM viewer
+                </button>
+              ) : null}
+            </span>
+            {viewerMsg ? <span role="status" className="hint">{viewerMsg}</span> : null}
           </figcaption>
         </figure>
+      ) : null}
+      {fullImage ? (
+        <FullViewer imageId={fullImage.image_id} src={fullImage.full_url} onClose={() => setFull(null)}
+          onOpenViewer={onOpenViewer ? () => onOpenViewer(fullImage.image_id) : undefined} />
       ) : null}
     </section>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { getPending, getReviewOptions, listPending, type PendingDetail, type ReviewOptions } from "../../api/review";
+import { ApiError } from "../../api/http";
+import { getPending, getReviewOptions, listPending, openInViewer, type PendingDetail, type ReviewOptions } from "../../api/review";
 import { navigate, useLocation } from "../../app/router";
 import { useSession } from "../../app/session";
 import { ErrorNotice, Notice } from "../../components/common/Notice";
@@ -79,7 +80,8 @@ function Loaded({ d, options, ids, at, onReload }: LoadedProps) {
       <CentreDecisionPanel d={d} canDecide={can("records.centre_decide")} onDone={onReload} />
       <div className="review-grid">
         <div className="review-main">
-          <ImageStrip images={d.images} viewed={dec.viewed} needFullView={d.full_view_required} onFullView={dec.markViewed} />
+          <ImageStrip images={d.images} viewed={dec.viewed} needFullView={d.full_view_required} onFullView={dec.markViewed}
+            onOpenViewer={(imageId) => openDicom(d.record_id, imageId)} />
           <AppendPreview preview={d.append_preview} />
         </div>
         <div className="review-side">
@@ -102,6 +104,7 @@ function useShortcuts(dec: Decision, canReview: boolean, submit: () => void, nex
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       if (e.ctrlKey || e.metaKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return; // full-size viewer open
       const s = latest.current;
       const key = e.key.toLowerCase();
       if (key === "j" && s.next) navigate(`/review/${s.next}`);
@@ -118,4 +121,14 @@ function useShortcuts(dec: Decision, canReview: boolean, submit: () => void, nex
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+}
+
+// Hands the de-identified pending file to the station's DICOM viewer (D-070); resolves to a message to show.
+async function openDicom(rid: string, imageId: string): Promise<string> {
+  try {
+    await openInViewer(rid, imageId);
+    return "Opened in this computer's DICOM viewer.";
+  } catch (e) {
+    return e instanceof ApiError ? e.message : "Could not open the DICOM viewer.";
+  }
 }

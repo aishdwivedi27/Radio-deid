@@ -65,6 +65,7 @@ APP_EVENTS: frozenset[str] = frozenset(
         "key.restored",  # restore --key-only onto a station without a key (Phase 7 inc9, D-062)
         "app.upgraded",  # SPEC §15.6 migrations run by an update (Phase 7 inc7)
         "record.centre_accepted",  # Custodian accepts a face-near MR as scanned (rules 1.3, D-068)
+        "record.image_opened_external",  # a pending image opened in the station's DICOM viewer (D-070)
     }
 )  # fmt: skip
 EVENTS: frozenset[str] = SPEC_EVENTS | APP_EVENTS

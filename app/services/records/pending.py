@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -208,10 +209,8 @@ def preview_png(ctx: ServiceContext, actor: Actor, record_id: str) -> bytes:
     return path.read_bytes()
 
 
-def image_png(ctx: ServiceContext, actor: Actor, record_id: str, image_id: str, full: bool = False) -> bytes:
-    """One pending image as PNG (2048 px longest side, or ``full`` = native size). A full-size view is
-    recorded per reviewer: the A7-I pixel check needs every masked image opened at full size (TR-REV-05)."""
-    access.check(ctx, actor, "pending.view", "pending.image")
+def image_path(ctx: ServiceContext, record_id: str, image_id: str) -> tuple[Path, int]:
+    """The de-identified pending DICOM file of one image of the latest pending version, and that version."""
     if not IMAGE_ID.match(image_id or "") or not image_id.startswith(f"{record_id}-"):
         raise not_found("No such image.")
     with ctx.db.session() as s:
@@ -223,6 +222,14 @@ def image_png(ctx: ServiceContext, actor: Actor, record_id: str, image_id: str, 
     path = ctx.paths.pending_root / record_id / f"{image_id}.dcm"
     if not path.is_file():
         raise not_found("No such image.")
+    return path, version
+
+
+def image_png(ctx: ServiceContext, actor: Actor, record_id: str, image_id: str, full: bool = False) -> bytes:
+    """One pending image as PNG (2048 px longest side, or ``full`` = native size). A full-size view is
+    recorded per reviewer: the A7-I pixel check needs every masked image opened at full size (TR-REV-05)."""
+    access.check(ctx, actor, "pending.view", "pending.image")
+    path, version = image_path(ctx, record_id, image_id)
     png = render_png(path, FULL_SIZE if full else 2048)
     if full:
         with ctx.db.transaction() as s:

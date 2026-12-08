@@ -95,5 +95,8 @@ export const excludeRecord = (rid: string, version: number, reason_code: string,
 export const centreDecision = (rid: string, version: number, decision: "accept" | "exclude", note: string, password: string) =>
   post<{ status: string }>(`/api/pending/${rid}/centre-decision`, { version, decision, note, password });
 
+export const openInViewer = (rid: string, imageId: string) =>
+  post<{ status: string }>(`/api/pending/${rid}/image/${imageId}/open-viewer`);
+
 export const approveBatch = (record_ids: string[], finding_category: string | null, checks: Checks, note: string) =>
   post<BatchResult>("/api/pending/approve-batch", { record_ids, finding_category, checks, note: note || null });

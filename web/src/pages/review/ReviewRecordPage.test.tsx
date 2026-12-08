@@ -23,6 +23,7 @@ function answer(method: string, path: string): Response {
   if (path === "/api/pending/options") return json(200, OPTIONS);
   if (path === "/api/pending") return json(200, QUEUE);
   if (path === `/api/pending/${RID}` && method === "GET") return json(200, current);
+  if (path.endsWith("/open-viewer")) return json(409, { error: "no_viewer", message: "No program is set to open .dcm files on this computer. Install a DICOM viewer." });
   if (path.endsWith("/approve")) return json(200, { status: "finalised" });
   if (path.endsWith("/reject")) return json(200, { status: "rejected" });
   if (path.endsWith("/centre-decision")) return json(200, { status: "accepted" });
@@ -137,6 +138,26 @@ describe("Review record", () => {
     await open();
     expect(screen.getByText(OCR_BANNER)).toBeTruthy();
     expect(screen.getByText("PDF (OCR)")).toBeTruthy();
+  });
+});
+
+describe("Full-size viewer (D-070)", () => {
+  it("opens the full-size viewer over the page; keys do not act behind it; Esc closes (D-070)", async () => {
+    await open();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open full size" }));
+    const dialog = screen.getByRole("dialog", { name: /at full size/ });
+    const img = within(dialog).getByRole("img") as HTMLImageElement;
+    expect(img.getAttribute("src")).toContain("full=1");
+    await user.click(within(dialog).getByRole("button", { name: "200%" }));
+    expect(within(dialog).getByRole("button", { name: "200%" }).getAttribute("aria-pressed")).toBe("true");
+    await user.keyboard("a");
+    expect(posts()).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Open in DICOM viewer" }));
+    await waitFor(() => expect(within(dialog).getByRole("status").textContent).toMatch(/Install a DICOM viewer/));
+    expect(posts()[0].url).toMatch(/\/image\/.+\/open-viewer$/);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
