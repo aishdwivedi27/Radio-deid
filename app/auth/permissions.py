@@ -32,7 +32,8 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "jobs.run": frozenset({ADMIN, OPERATOR}),
     # See pending records (de-identified previews only)
     "pending.view": frozenset({ADMIN, CUSTODIAN, OPERATOR, REVIEWER}),
-    # Compare with the original in OHIF local-file mode; original identifiers on screen (D-072)
+    # Compare with the original in OHIF local-file mode, pending or approved records; original identifiers
+    # on screen (D-072, D-073)
     "pending.view_original": frozenset({CUSTODIAN, REVIEWER}),
     # Accept as scanned or exclude a face-near MR held for the centre's decision (rules 1.3, D-068)
     "records.centre_decide": frozenset({CUSTODIAN}),

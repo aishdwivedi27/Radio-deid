@@ -2,7 +2,11 @@
 // (D-072). The tab is opened before the request so the browser does not block it as a pop-up; each function
 // resolves to a message to show next to the button.
 import { ApiError } from "../../api/http";
+import { recordOriginalLink, recordViewerLink } from "../../api/records";
 import { originalLink, viewerLink } from "../../api/review";
+
+// pending: the review screen (pending files); records: an approved record (its output files, D-073).
+type Scope = "pending" | "records";
 
 async function inNewTab<T extends { url: string }>(link: () => Promise<T>, done: (body: T) => string): Promise<string> {
   const tab = window.open("", "_blank");
@@ -18,8 +22,9 @@ async function inNewTab<T extends { url: string }>(link: () => Promise<T>, done:
   }
 }
 
-export const openDicom = (rid: string) => inNewTab(() => viewerLink(rid), () => "Opened in the DICOM viewer (new tab).");
+export const openDicom = (rid: string, scope: Scope = "pending") =>
+  inNewTab(() => (scope === "records" ? recordViewerLink(rid) : viewerLink(rid)), () => "Opened in the DICOM viewer (new tab).");
 
-export const openOriginal = (rid: string) =>
-  inNewTab(() => originalLink(rid), (b) =>
+export const openOriginal = (rid: string, scope: Scope = "pending") =>
+  inNewTab(() => (scope === "records" ? recordOriginalLink(rid) : originalLink(rid)), (b) =>
     `In the new tab click "Load folders" (or "Load files") and choose the original from: ${b.folder}`);

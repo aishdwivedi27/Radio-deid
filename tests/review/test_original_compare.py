@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.api.viewer_app import create_viewer_app
 from tests.deid.helpers import write_study
-from tests.review.conftest import Site, audit_actions, pending_ids, start_job
+from tests.review.conftest import Site, approve, audit_actions, pending_ids, start_job
 from tests.review.test_ohif_viewer import ohif  # noqa: F401 - fixture
 
 
@@ -62,3 +62,25 @@ def test_roles_and_missing_folder(site: Site, ohif: Path) -> None:  # noqa: F811
     shutil.rmtree(study_folder)
     r = site.clients["reviewer"].post(f"/api/pending/{rid}/original")
     assert r.status_code == 409 and r.json()["error"] == "input_missing"
+
+
+def test_approved_record_viewer_and_original(site: Site, ohif: Path) -> None:  # noqa: F811
+    """D-073: an approved record opens in the viewer (its output files) and the original opens to compare."""
+    rid, study_folder = _record(site)
+    assert approve(site.clients["reviewer"], rid).status_code == 200
+    r = site.clients["auditor"].post(f"/api/records/{rid}/viewer")  # records.view: de-identified output only
+    assert r.status_code == 200, r.text
+    study = parse_qs(urlparse(r.json()["url"]).query)["url"][0]
+    client = TestClient(create_viewer_app(site.ctx, ohif))
+    desc = client.get(urlparse(study).path)
+    assert desc.status_code == 200
+    [series] = desc.json()["studies"][0]["series"]
+    [inst] = series["instances"]
+    dcm = urlparse(inst["url"].removeprefix("dicomweb:")).path
+    got = client.get(dcm)
+    output = site.ctx.paths.records_dir / rid / Path(dcm).name
+    assert got.status_code == 200 and got.content == output.read_bytes()
+    o = site.clients["reviewer"].post(f"/api/records/{rid}/original")
+    assert o.status_code == 200 and Path(o.json()["folder"]).resolve() == study_folder.resolve()
+    assert site.clients["auditor"].post(f"/api/records/{rid}/original").status_code == 403
+    assert audit_actions(site).count("record.original_viewed") == 1

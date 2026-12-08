@@ -95,6 +95,8 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("GET", f"/api/pending/{_REC}/image/{_REC}-0001-000001.png", {}),
     ("POST", f"/api/pending/{_REC}/viewer", {}),  # D-071
     ("POST", f"/api/pending/{_REC}/original", {}),  # D-072
+    ("POST", f"/api/records/{_REC}/viewer", {}),  # D-073
+    ("POST", f"/api/records/{_REC}/original", {}),  # D-073
     # Phase 5 increment 1: review actions and settings (missing record / empty body → 404 or 422)
     ("POST", f"/api/pending/{_REC}/approve", {"json": {}}),
     ("POST", f"/api/pending/{_REC}/reject", {"json": {}}),

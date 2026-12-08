@@ -19,19 +19,22 @@ from app.services.context import ServiceContext
 from app.services.jobs import secure_files
 from app.services.jobs.run import ROOT_KEY, input_location
 from app.services.records import viewer
-from app.services.records.pending import latest_pending_version
 from app.store import audit
 from app.store.models.jobs import JobStudy
 from app.store.models.records import RecordVersion
 from app.store.repos import jobs as jobs_repo
 
 
-def _source(ctx: ServiceContext, record_id: str, version: int) -> Path:
+def _source(ctx: ServiceContext, record_id: str) -> tuple[Path, int]:
+    """The folder holding the original files of the record's latest version (pending or approved), and
+    that version."""
     with ctx.db.session() as s:
-        ver = s.query(RecordVersion).filter_by(record_id=record_id, version=version).one_or_none()
+        q = s.query(RecordVersion).filter_by(record_id=record_id)
+        ver = q.order_by(RecordVersion.version.desc()).first()
         job = jobs_repo.get_job(s, ver.job_id) if ver and ver.job_id else None
         if ver is None or job is None:
-            raise not_found("No such pending record.")
+            raise not_found("No such record.")
+        version = ver.version
         study = s.query(JobStudy).filter_by(job_id=job.job_id, record_id=record_id).first()
         job_id, kind = job.job_id, job.source_kind
         key, spans = (study.folder_key, study.spans_folders) if study else (ROOT_KEY, True)
@@ -43,16 +46,14 @@ def _source(ctx: ServiceContext, record_id: str, version: int) -> Path:
     target = folder / name if name and key != ROOT_KEY and not spans else folder
     if not target.is_dir():
         raise AppError(409, "input_missing", "The original folder is no longer available.")
-    return target
+    return target, version
 
 
 def open_original(ctx: ServiceContext, actor: Actor, record_id: str) -> dict[str, str]:
     """A link to OHIF's local-file page and the folder holding the record's original files."""
     access.check(ctx, actor, "pending.view_original", "pending.original")
-    if not viewer.viewer_installed():
-        raise AppError(409, "viewer_not_installed", "The DICOM viewer is not installed on this station.")
-    version = latest_pending_version(ctx, record_id)
-    folder = _source(ctx, record_id, version)
+    viewer.require_installed()
+    folder, version = _source(ctx, record_id)
     token = viewer.issue(record_id, version, kind="original")
     with ctx.db.transaction() as s:
         details = {"version": version}
@@ -65,7 +66,7 @@ def allowed(token: str | None) -> bool:
     if not token:
         return False
     try:
-        viewer.grant_for(token, kind="original")
+        viewer.grant_for(token, ("original",))
     except AppError:
         return False
     return True

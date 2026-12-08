@@ -100,3 +100,8 @@ export interface DefectWithdrawal {
 // Custodian only, under an open breach, password typed again (INCIDENT_RUNBOOK Step 4; D-061).
 export const withdrawForDefect = (rid: string, breach_id: number, password: string) =>
   post<DefectWithdrawal>(`/api/records/${rid}/withdraw`, { breach_id, password });
+
+// The approved files of a record in the local OHIF viewer (D-073); the original to compare (Reviewer and
+// Custodian, D-072): an OHIF local-file link and the input folder, never an original file.
+export const recordViewerLink = (rid: string) => post<{ url: string }>(`/api/records/${rid}/viewer`);
+export const recordOriginalLink = (rid: string) => post<{ url: string; folder: string }>(`/api/records/${rid}/original`);

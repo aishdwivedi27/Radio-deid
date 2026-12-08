@@ -100,6 +100,8 @@ describe("Record detail", () => {
     expect(screen.getByText(/v2/, { selector: "strong" })).toBeTruthy();
     expect(screen.getByText(/Consistent: C1–C8 pass/)).toBeTruthy();
     expect(screen.queryByRole("heading", { name: /Withdraw for a de-identification defect/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open in DICOM viewer" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open original to compare" })).toBeNull(); // auditor
   });
 
   it("lets the Custodian withdraw a record for a defect, only under an open breach (D-061)", async () => {
@@ -150,5 +152,34 @@ describe("Record detail", () => {
     expect(await screen.findByText(/This record was withdrawn/)).toBeTruthy();
     expect(screen.queryByTestId("image-id")).toBeNull();
     expect(screen.queryByLabelText("Redacted report text")).toBeNull();
+  });
+});
+
+describe("Record detail viewer buttons", () => {
+  it("opens the approved files in OHIF and, for a Reviewer, the original to compare (D-072, D-073)", async () => {
+    const posts: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const path = url.split("?")[0];
+      if (path === "/api/status") return json(200, { setup_required: false, setup_step: "done", preapproval: false, banner: null });
+      if (path === "/api/auth/me") return json(200, { user_id: "u3", username: "reviewer1", roles: ["reviewer"], stage: "active", csrf_token: "c1", permissions: ["records.view", "pending.view_original"] });
+      if (path === "/api/records/filters") return json(200, FACETS);
+      if (path === `/api/records/${RID}`) return json(200, one);
+      if (init?.method === "POST") posts.push(path);
+      if (path === `/api/records/${RID}/viewer`) return json(200, { url: "http://127.0.0.1:8766/viewer/dicomjson?url=x" });
+      if (path === `/api/records/${RID}/original`) return json(200, { url: "http://127.0.0.1:8766/localbasic?t=y", folder: "D:/DeidData/inbox/demo" });
+      return json(404, { error: "not_found", message: path });
+    }));
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const user = userEvent.setup();
+    window.location.hash = `#/records/${RID}`;
+    app();
+    await user.click(await screen.findByRole("button", { name: "Open in DICOM viewer" }));
+    await waitFor(() => expect(tab.location.href).toBe("http://127.0.0.1:8766/viewer/dicomjson?url=x"));
+    await user.click(screen.getByRole("button", { name: "Open original to compare" }));
+    await waitFor(() => expect(tab.location.href).toBe("http://127.0.0.1:8766/localbasic?t=y"));
+    expect(screen.getByRole("status").textContent).toMatch(/Load folders.*D:\/DeidData\/inbox\/demo/);
+    expect(posts).toEqual([`/api/records/${RID}/viewer`, `/api/records/${RID}/original`]);
+    vi.restoreAllMocks();
   });
 });

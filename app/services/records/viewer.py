@@ -25,10 +25,12 @@ from app.config import DEFAULT_VIEWER_PORT, LOOPBACK, OHIF_DIR
 from app.deid.review.ohif_manifest import build_manifest
 from app.services.auth import access
 from app.services.context import ServiceContext
+from app.services.records.facets import finalised_image_path, finalised_images
 from app.services.records.pending import image_path, latest_pending_version, pending_image_ids
 from app.store import audit
 
 TOKEN_TTL = 30 * 60
+EXPIRED = "This viewer link has expired. Open the viewer again from the record screen."
 MAX_TOKENS = 200
 
 
@@ -37,7 +39,9 @@ class Grant:
     record_id: str
     version: int
     expires: float
-    kind: str = "pending"  # pending: the record's de-identified files; original: the /local page (D-072)
+    # pending: de-identified pending files; finalised: the approved output files (D-073);
+    # original: the OHIF local-file page only (D-072)
+    kind: str = "pending"
 
 
 _grants: dict[str, Grant] = {}
@@ -68,12 +72,20 @@ def issue(record_id: str, version: int, kind: str = "pending") -> str:
     return token
 
 
-def grant_for(token: str, kind: str = "pending") -> Grant:
+FILE_KINDS = ("pending", "finalised")  # tokens that give the viewer a study and its .dcm files
+
+
+def grant_for(token: str, kinds: tuple[str, ...] = FILE_KINDS) -> Grant:
     with _lock:
         grant = _grants.get(token)
-    if grant is None or grant.expires <= time.monotonic() or grant.kind != kind:
-        raise not_found("This viewer link has expired. Open the viewer again from the review screen.")
+    if grant is None or grant.expires <= time.monotonic() or grant.kind not in kinds:
+        raise not_found(EXPIRED)
     return grant
+
+
+def require_installed(ohif_dir: Path | None = None) -> None:
+    if not viewer_installed(ohif_dir):
+        raise AppError(409, "viewer_not_installed", "The DICOM viewer is not installed on this station.")
 
 
 def open_viewer(
@@ -81,12 +93,26 @@ def open_viewer(
 ) -> dict[str, str]:
     """A viewer URL for the latest pending version of the record (``pending.view``)."""
     access.check(ctx, actor, "pending.view", "pending.viewer")
-    if not viewer_installed(ohif_dir):
-        raise AppError(409, "viewer_not_installed", "The DICOM viewer is not installed on this station.")
-    version = latest_pending_version(ctx, record_id)
-    token = issue(record_id, version)
+    require_installed(ohif_dir)
+    return _link(ctx, actor, record_id, latest_pending_version(ctx, record_id), "pending")
+
+
+def open_finalised_viewer(
+    ctx: ServiceContext, actor: Actor, record_id: str, ohif_dir: Path | None = None
+) -> dict[str, str]:
+    """A viewer URL for the approved output files of a finalised record (``records.view``, D-073)."""
+    access.check(ctx, actor, "records.view", "records.viewer")
+    require_installed(ohif_dir)
+    version, ids = finalised_images(ctx, record_id)
+    if not ids:
+        raise not_found("No approved images for this record.")
+    return _link(ctx, actor, record_id, version, "finalised")
+
+
+def _link(ctx: ServiceContext, actor: Actor, record_id: str, version: int, kind: str) -> dict[str, str]:
+    token = issue(record_id, version, kind)
     with ctx.db.transaction() as s:
-        details = {"version": version}
+        details = {"version": version, "files": kind}
         audit.append_event(s, "record.viewer_opened", "record", record_id, details, actor.user_id)
     origin = viewer_origin(ctx)
     study = quote(f"{origin}/data/{token}/study.json", safe="")
@@ -96,20 +122,29 @@ def open_viewer(
 def manifest(ctx: ServiceContext, token: str) -> dict[str, Any]:
     """The OHIF ``dicomjson`` study description for the token's record (de-identified files only)."""
     grant = grant_for(token)
-    ids = pending_image_ids(ctx, grant.record_id, grant.version)
-    images = [(i, image_path(ctx, grant.record_id, i)[0]) for i in ids]
+    if grant.kind == "finalised":
+        version, ids = finalised_images(ctx, grant.record_id)
+        if version != grant.version:
+            raise not_found(EXPIRED)
+    else:
+        ids = pending_image_ids(ctx, grant.record_id, grant.version)
+    images = [(i, _path(ctx, grant, i)) for i in ids]
     origin = viewer_origin(ctx)
     data = build_manifest(images, lambda image_id: f"{origin}/data/{token}/{image_id}.dcm")
     json.dumps(data)  # fails here, not in the browser, if a value is not JSON
     return data
 
 
-def dicom_path(ctx: ServiceContext, token: str, image_id: str) -> Path:
-    grant = grant_for(token)
-    path, version = image_path(ctx, grant.record_id, image_id)
+def _path(ctx: ServiceContext, grant: Grant, image_id: str) -> Path:
+    find = finalised_image_path if grant.kind == "finalised" else image_path
+    path, version = find(ctx, grant.record_id, image_id)
     if version != grant.version:
-        raise not_found("This viewer link has expired. Open the viewer again from the review screen.")
+        raise not_found(EXPIRED)
     return path
+
+
+def dicom_path(ctx: ServiceContext, token: str, image_id: str) -> Path:
+    return _path(ctx, grant_for(token), image_id)
 
 
 def reset() -> None:

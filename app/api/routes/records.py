@@ -2,7 +2,9 @@
 TR-REV-01, TR-WDR-03, TR-QA-02, TR-REL-NF-01.
 
 Every role may read (``records.view``). Only de-identified output is served: rows, the redacted report,
-``record.json``, the preview PNG and the four append-only files as written.
+``record.json``, the preview PNG and the four append-only files as written. The approved files open in the
+local OHIF viewer (D-073); Reviewer and Custodian may also open the original to compare (D-072): the
+server gives the OHIF local-file link and the input folder, never an original file.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import Ctx, require
 from app.auth.errors import Actor
-from app.services.records import browse, detail, downloads, facets, withdraw_defect
+from app.services.records import browse, detail, downloads, facets, original, viewer, withdraw_defect
 from app.services.records.query import RecordFilters
 
 router = APIRouter(prefix="/api")
@@ -54,6 +56,20 @@ def record_filters(ctx: Ctx, actor: View) -> dict[str, Any]:
 @router.get("/records/{record_id}")
 def get_record(record_id: RecordId, ctx: Ctx, actor: View) -> dict[str, Any]:
     return detail.record_detail(ctx, actor, record_id)
+
+
+@router.post("/records/{record_id}/viewer")
+def open_viewer(record_id: RecordId, ctx: Ctx, actor: View) -> dict[str, str]:
+    """The approved files of the record in the local OHIF viewer (D-073)."""
+    return viewer.open_finalised_viewer(ctx, actor, record_id)
+
+
+@router.post("/records/{record_id}/original")
+def open_original(
+    record_id: RecordId, ctx: Ctx, actor: Annotated[Actor, Depends(require("pending.view_original"))]
+) -> dict[str, str]:
+    """OHIF local-file mode and the folder of the record's original files (D-072, D-073)."""
+    return original.open_original(ctx, actor, record_id)
 
 
 class DefectWithdrawal(BaseModel):

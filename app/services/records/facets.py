@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from app.auth.errors import Actor, not_found
@@ -60,18 +61,29 @@ def record_filters(ctx: ServiceContext, actor: Actor) -> dict[str, Any]:
     }
 
 
-def image_png(ctx: ServiceContext, actor: Actor, record_id: str, image_id: str, full: bool = False) -> bytes:
-    """One image of the latest finalised version (2048 px longest side, or ``full`` = native size)."""
-    access.check(ctx, actor, "records.view", "records.image")
-    if not IMAGE_ID.match(image_id or "") or not image_id.startswith(f"{record_id}-"):
-        raise not_found("No such image.")
+def finalised_images(ctx: ServiceContext, record_id: str) -> tuple[int, list[str]]:
+    """(finalised version, its image IDs in order); (0, []) for a withdrawn or never finalised record."""
     with ctx.db.session() as s:
         record = recs.get_record(s, record_id)
-        ver = None
-        if record is not None and record.state != "withdrawn" and record.finalised_version:
-            ver = recs.get_version(s, record_id, record.finalised_version)
-        ids = set(json.loads(ver.row_json).get("image_ids") or []) if ver else set()
+        if record is None or record.state == "withdrawn" or not record.finalised_version:
+            return 0, []
+        ver = recs.get_version(s, record_id, record.finalised_version)
+        return record.finalised_version, list(json.loads(ver.row_json).get("image_ids") or []) if ver else []
+
+
+def finalised_image_path(ctx: ServiceContext, record_id: str, image_id: str) -> tuple[Path, int]:
+    """The output DICOM file of one image of the finalised version, and that version."""
+    if not IMAGE_ID.match(image_id or "") or not image_id.startswith(f"{record_id}-"):
+        raise not_found("No such image.")
+    version, ids = finalised_images(ctx, record_id)
     path = ctx.paths.records_dir / record_id / f"{image_id}.dcm"
     if image_id not in ids or not path.is_file():
         raise not_found("No such image.")
+    return path, version
+
+
+def image_png(ctx: ServiceContext, actor: Actor, record_id: str, image_id: str, full: bool = False) -> bytes:
+    """One image of the latest finalised version (2048 px longest side, or ``full`` = native size)."""
+    access.check(ctx, actor, "records.view", "records.image")
+    path, _version = finalised_image_path(ctx, record_id, image_id)
     return render_png(path, FULL_SIZE if full else 2048)

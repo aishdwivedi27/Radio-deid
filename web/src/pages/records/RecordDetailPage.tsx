@@ -7,6 +7,7 @@ import { BadgePanel, TextPanel, VersionsTimeline } from "../../components/record
 import "../../components/records/records.css";
 import { WithdrawDefectPanel } from "../../components/records/WithdrawDefectPanel";
 import { ImageStrip } from "../../components/review/ImageStrip";
+import { openDicom, openOriginal } from "../../components/review/viewerLinks";
 import "../../components/review/review.css";
 import { useApi } from "../../hooks/useApi";
 
@@ -49,7 +50,9 @@ export function RecordDetailPage({ rid }: { rid: string }) {
       <div className="detail-grid">
         <div>
           {d.state !== "withdrawn" && d.images.length ? (
-            <ImageStrip images={stripImages(d)} viewed={NONE} needFullView={false} onFullView={noop} />
+            <ImageStrip images={stripImages(d)} viewed={NONE} needFullView={false} onFullView={noop}
+              onOpenViewer={() => openDicom(d.record_id, "records")}
+              onOpenOriginal={can("pending.view_original") ? () => openOriginal(d.record_id, "records") : undefined} />
           ) : null}
           <TextPanel id="imgrows" title={`Image rows (${d.images.length})`} label="Image rows as JSON lines"
             text={d.images.map((i) => JSON.stringify(i)).join("\n") || "—"} />
