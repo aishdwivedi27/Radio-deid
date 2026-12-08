@@ -67,7 +67,7 @@ def open_viewer(record_id: RecordId, ctx: Ctx, actor: View) -> dict[str, str]:
 @router.post("/records/{record_id}/original")
 def open_original(
     record_id: RecordId, ctx: Ctx, actor: Annotated[Actor, Depends(require("pending.view_original"))]
-) -> dict[str, str]:
+) -> dict[str, str | None]:
     """OHIF local-file mode and the folder of the record's original files (D-072, D-073)."""
     return original.open_original(ctx, actor, record_id)
 

@@ -27,4 +27,6 @@ export const openDicom = (rid: string, scope: Scope = "pending") =>
 
 export const openOriginal = (rid: string, scope: Scope = "pending") =>
   inNewTab(() => (scope === "records" ? recordOriginalLink(rid) : originalLink(rid)), (b) =>
-    `In the new tab click "Load folders" (or "Load files") and choose the original from: ${b.folder}`);
+    b.folder
+      ? `In the new tab click "Load folders" (or "Load files") and choose the original from: ${b.folder}`
+      : 'This study was uploaded. In the new tab click "Load files" and choose the original files you uploaded.');

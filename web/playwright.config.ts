@@ -27,7 +27,7 @@ export default defineConfig({
   },
   projects: [
     { name: "flow", testMatch: /flow\.spec\.ts/ },
-    { name: "screens", testMatch: /(screens|keyboard)\.spec\.ts/, dependencies: ["flow"] },
+    { name: "screens", testMatch: /(screens|keyboard|viewer)\.spec\.ts/, dependencies: ["flow"] },
   ],
   webServer: {
     command: `"${python}" tools/e2e_serve.py ${PORT}`,

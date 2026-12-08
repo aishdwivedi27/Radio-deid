@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.api.viewer_app import create_viewer_app
 from tests.deid.helpers import write_study
+from tests.jobs.conftest import folder_files, upload
 from tests.review.conftest import Site, approve, audit_actions, pending_ids, start_job
 from tests.review.test_ohif_viewer import ohif  # noqa: F401 - fixture
 
@@ -84,3 +85,17 @@ def test_approved_record_viewer_and_original(site: Site, ohif: Path) -> None:  #
     assert o.status_code == 200 and Path(o.json()["folder"]).resolve() == study_folder.resolve()
     assert site.clients["auditor"].post(f"/api/records/{rid}/original").status_code == 403
     assert audit_actions(site).count("record.original_viewed") == 1
+
+
+def test_upload_job_opens_compare_without_a_folder(site: Site, ohif: Path, tmp_path: Path) -> None:  # noqa: F811
+    """D-074: an uploaded study has no folder left; the compare page still opens and the reviewer picks the
+    original from wherever it was uploaded from. No path is returned."""
+    src = tmp_path / "src"
+    write_study(src / "A", n=1, patient_id="DEMO-U-cmp", accession="ACC-Ucmp")
+    assert upload(site.clients["operator"], folder_files(src)).status_code == 202
+    site.run()
+    [rid] = pending_ids(site)
+    r = site.clients["reviewer"].post(f"/api/pending/{rid}/original")
+    assert r.status_code == 200, r.text
+    assert r.json()["folder"] is None and urlparse(r.json()["url"]).path == "/localbasic"
+    assert "record.original_viewed" in audit_actions(site)

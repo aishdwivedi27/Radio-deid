@@ -96,7 +96,7 @@ export const centreDecision = (rid: string, version: number, decision: "accept" 
   post<{ status: string }>(`/api/pending/${rid}/centre-decision`, { version, decision, note, password });
 
 export const viewerLink = (rid: string) => post<{ url: string }>(`/api/pending/${rid}/viewer`);
-export const originalLink = (rid: string) => post<{ url: string; folder: string }>(`/api/pending/${rid}/original`);
+export const originalLink = (rid: string) => post<{ url: string; folder: string | null }>(`/api/pending/${rid}/original`);
 
 export const approveBatch = (record_ids: string[], finding_category: string | null, checks: Checks, note: string) =>
   post<BatchResult>("/api/pending/approve-batch", { record_ids, finding_category, checks, note: note || null });
