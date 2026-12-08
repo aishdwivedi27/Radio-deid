@@ -18,12 +18,12 @@ from pathlib import Path
 import uvicorn
 from fastapi import FastAPI, Request, Response
 from fastapi import Path as PathParam
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app.auth.errors import AppError
 from app.config import LOOPBACK, OHIF_DIR
 from app.services.context import ServiceContext
-from app.services.records import viewer
+from app.services.records import original, viewer
 
 log = logging.getLogger(__name__)
 CONFIG_JS = Path(__file__).with_name("ohif_app_config.js")
@@ -36,6 +36,10 @@ _HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
+_LOCAL_REFUSED = (
+    "<!doctype html><title>Not available</title><p>Open the original from the review screen "
+    "(Reviewer or Custodian). This link has expired or is not valid.</p>"
+)
 _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".wasm": "application/wasm"}
 
 
@@ -66,6 +70,16 @@ def create_viewer_app(ctx: ServiceContext, ohif_dir: Path = OHIF_DIR) -> FastAPI
     def config() -> Response:
         no_store = {"Cache-Control": "no-store"}
         return FileResponse(CONFIG_JS, media_type="application/javascript", headers=no_store)
+
+    @app.get("/local")  # OHIF hands /local over to its study list, which the station turns off
+    @app.get("/localbasic")  # local files straight into the viewer: the link the review screen gives
+    def local(t: str | None = None) -> Response:
+        """OHIF local-file mode (compare with the original, D-072): only with a live link from the review
+        screen; the browser reads the files the reviewer picks, nothing is sent to this server."""
+        if not original.allowed(t):
+            return HTMLResponse(_LOCAL_REFUSED, status_code=403)
+        no_store = {"Cache-Control": "no-store"}
+        return FileResponse(root / "index.html", media_type="text/html", headers=no_store)
 
     @app.get("/{rest:path}")
     def static(rest: str) -> Response:

@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import Ctx, require
 from app.auth.errors import Actor
-from app.services.records import pending, viewer
+from app.services.records import original, pending, viewer
 from app.services.review import batch, centre, decide, options
 
 router = APIRouter(prefix="/api/pending")
@@ -130,3 +130,11 @@ def open_viewer(
 ) -> dict[str, str]:
     """A link to the record in the local OHIF DICOM viewer (D-071)."""
     return viewer.open_viewer(ctx, actor, record_id)
+
+
+@router.post("/{record_id}/original")
+def open_original(
+    record_id: RecordId, ctx: Ctx, actor: Annotated[Actor, Depends(require("pending.view_original"))]
+) -> dict[str, str]:
+    """A link to OHIF local-file mode and the folder of the record's original files (D-072)."""
+    return original.open_original(ctx, actor, record_id)

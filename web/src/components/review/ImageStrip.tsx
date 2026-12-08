@@ -8,12 +8,13 @@ interface Props {
   needFullView: boolean;
   onFullView: (imageId: string) => void;
   onOpenViewer?: () => Promise<string>; // pending records only: the record in the local OHIF viewer (D-071)
+  onOpenOriginal?: () => Promise<string>; // Reviewer/Custodian: OHIF local-file mode to compare (D-072)
 }
 
 // Thumbnails labelled with their image_id; click one to view it large. "Open full size" opens the native-size
 // PNG in a full-screen viewer, which the station records as viewed (A7-I needs every masked image opened at
 // full size, TR-REV-05). "Open in DICOM viewer" opens the whole record in the local OHIF viewer (D-071).
-export function ImageStrip({ images, viewed, needFullView, onFullView, onOpenViewer }: Props) {
+export function ImageStrip({ images, viewed, needFullView, onFullView, onOpenViewer, onOpenOriginal }: Props) {
   const [current, setCurrent] = useState(images[0]?.image_id ?? null);
   const [full, setFull] = useState<string | null>(null);
   const [viewerMsg, setViewerMsg] = useState<string | null>(null);
@@ -58,6 +59,12 @@ export function ImageStrip({ images, viewed, needFullView, onFullView, onOpenVie
                 <button type="button" className="btn btn-secondary"
                   onClick={async () => { setViewerMsg("Opening…"); setViewerMsg(await onOpenViewer()); }}>
                   Open in DICOM viewer
+                </button>
+              ) : null}{" "}
+              {onOpenOriginal ? (
+                <button type="button" className="btn btn-secondary"
+                  onClick={async () => { setViewerMsg("Opening…"); setViewerMsg(await onOpenOriginal()); }}>
+                  Open original to compare
                 </button>
               ) : null}
             </span>

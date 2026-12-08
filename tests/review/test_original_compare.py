@@ -1,0 +1,64 @@
+"""Compare with the original in OHIF local-file mode (owner, D-072). TR-REV-05, TR-ROLE-01.
+
+Reviewer and Custodian get a link to OHIF's /localbasic page and the folder holding the record's
+originals; the server never sends an original file; the /local and /localbasic pages need a live original
+link (a viewer link is not one); the opening is audited with IDs only; a missing folder gives a clear 409.
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from fastapi.testclient import TestClient
+
+from app.api.viewer_app import create_viewer_app
+from tests.deid.helpers import write_study
+from tests.review.conftest import Site, audit_actions, pending_ids, start_job
+from tests.review.test_ohif_viewer import ohif  # noqa: F401 - fixture
+
+
+def _record(site: Site) -> tuple[str, Path]:
+    folder = site.inbox / "cmp"
+    write_study(folder / "Rao Kiran 40Y", n=1, patient_id="DEMO-R-cmp", accession="ACC-cmp", name="Rao^Kiran")
+    start_job(site, folder)
+    [rid] = pending_ids(site)
+    return rid, folder / "Rao Kiran 40Y"
+
+
+def test_reviewer_gets_local_link_and_folder(site: Site, ohif: Path) -> None:  # noqa: F811
+    rid, study_folder = _record(site)
+    r = site.clients["reviewer"].post(f"/api/pending/{rid}/original")
+    assert r.status_code == 200, r.text
+    url = urlparse(r.json()["url"])
+    assert (url.hostname, url.port, url.path) == ("127.0.0.1", site.ctx.settings.viewer_port, "/localbasic")
+    assert Path(r.json()["folder"]).resolve() == study_folder.resolve()
+    assert "record.original_viewed" in audit_actions(site)
+    client = TestClient(create_viewer_app(site.ctx, ohif))
+    token = parse_qs(url.query)["t"][0]
+    page = client.get(f"/localbasic?t={token}")
+    assert page.status_code == 200 and page.text == "<html>OHIF</html>"
+    assert client.get(f"/data/{token}/study.json").status_code == 404  # never a way to the files
+
+
+def test_local_page_needs_an_original_link(site: Site, ohif: Path) -> None:  # noqa: F811
+    rid, _ = _record(site)
+    client = TestClient(create_viewer_app(site.ctx, ohif))
+    assert client.get("/local").status_code == 403
+    assert client.get("/localbasic").status_code == 403
+    assert client.get(f"/local?t={'x' * 43}").status_code == 403
+    view = urlparse(site.clients["reviewer"].post(f"/api/pending/{rid}/viewer").json()["url"])
+    study = parse_qs(view.query)["url"][0]
+    pending_token = urlparse(study).path.split("/")[2]
+    assert client.get(f"/localbasic?t={pending_token}").status_code == 403  # a viewer link is not enough
+
+
+def test_roles_and_missing_folder(site: Site, ohif: Path) -> None:  # noqa: F811
+    rid, study_folder = _record(site)
+    assert site.clients["custodian"].post(f"/api/pending/{rid}/original").status_code == 200
+    for role in ("operator", "auditor"):
+        assert site.clients[role].post(f"/api/pending/{rid}/original").status_code == 403
+    shutil.rmtree(study_folder)
+    r = site.clients["reviewer"].post(f"/api/pending/{rid}/original")
+    assert r.status_code == 409 and r.json()["error"] == "input_missing"

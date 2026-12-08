@@ -25,6 +25,7 @@ function answer(method: string, path: string): Response {
   if (path === "/api/pending") return json(200, QUEUE);
   if (path === `/api/pending/${RID}` && method === "GET") return json(200, current);
   if (path.endsWith("/viewer")) return viewerReply;
+  if (path.endsWith("/original")) return json(200, { url: "http://127.0.0.1:8766/localbasic?t=y", folder: "D:/DeidData/inbox/demo" });
   if (path.endsWith("/approve")) return json(200, { status: "finalised" });
   if (path.endsWith("/reject")) return json(200, { status: "rejected" });
   if (path.endsWith("/centre-decision")) return json(200, { status: "accepted" });
@@ -173,6 +174,18 @@ describe("Full-size viewer (D-070) and OHIF (D-071)", () => {
     await user.click(screen.getByRole("button", { name: "Open in DICOM viewer" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/not installed/));
     expect(tab.close).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Open original to compare" })).toBeNull(); // reviewer-only right
+  });
+
+  it("opens OHIF local-file mode to compare with the original, naming the folder (D-072)", async () => {
+    perms = [...perms, "pending.view_original"];
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    await open();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open original to compare" }));
+    await waitFor(() => expect(tab.location.href).toBe("http://127.0.0.1:8766/localbasic?t=y"));
+    expect(screen.getByRole("status").textContent).toMatch(/Load folders.*D:\/DeidData\/inbox\/demo/);
+    expect(posts()[0].url).toBe(`/api/pending/${RID}/original`);
   });
 });
 

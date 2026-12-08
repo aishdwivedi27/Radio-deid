@@ -92,7 +92,7 @@ def test_static_files_and_station_config(site: Site, ohif: Path) -> None:
     config = client.get("/app-config.js").text
     assert config == CONFIG_JS.read_text(encoding="utf-8")
     assert "dicomjson" in config and "http" not in config.lower()  # no remote data source of any kind
-    assert "dicomweb'" not in config and "dicomlocal" not in config and "configUrl" not in config
+    assert "dicomweb'" not in config and "configUrl" not in config  # dicomlocal: /local page only (D-072)
 
 
 def test_viewer_not_installed_and_roles(site: Site, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

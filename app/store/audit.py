@@ -67,6 +67,7 @@ APP_EVENTS: frozenset[str] = frozenset(
         "record.centre_accepted",  # Custodian accepts a face-near MR as scanned (rules 1.3, D-068)
         "record.image_opened_external",  # retired by D-071 (OS viewer button); kept for older audit rows
         "record.viewer_opened",  # a reviewer opened a pending record in the local OHIF viewer (D-071)
+        "record.original_viewed",  # Reviewer/Custodian opened OHIF local-file mode to compare (D-072)
     }
 )  # fmt: skip
 EVENTS: frozenset[str] = SPEC_EVENTS | APP_EVENTS

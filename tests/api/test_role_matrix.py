@@ -26,6 +26,7 @@ SPEC_TABLE: dict[str, set[str]] = {
     "reid.record": {CUS},  # Record re-identification test results
     "jobs.run": {ADM, OPS},  # Start a job, watch progress, cancel own job
     "pending.view": {ADM, CUS, OPS, REV},  # See pending records (de-identified previews only; CUS: D-068)
+    "pending.view_original": {CUS, REV},  # Compare with the original in OHIF local-file mode (D-072)
     "records.centre_decide": {CUS},  # Accept or exclude a face-near MR (rules 1.3, D-068)
     "records.review": {ADM, REV},  # Approve / reject / exclude (ethics) a record (* separation of duties)
     "releases.create": {ADM, REV},  # Create a release or re-identification sample (gate-enforced)
@@ -93,6 +94,7 @@ CALLS: list[tuple[str, str, dict[str, Any]]] = [
     ("GET", f"/api/pending/{_REC}/preview.png", {}),
     ("GET", f"/api/pending/{_REC}/image/{_REC}-0001-000001.png", {}),
     ("POST", f"/api/pending/{_REC}/viewer", {}),  # D-071
+    ("POST", f"/api/pending/{_REC}/original", {}),  # D-072
     # Phase 5 increment 1: review actions and settings (missing record / empty body → 404 or 422)
     ("POST", f"/api/pending/{_REC}/approve", {"json": {}}),
     ("POST", f"/api/pending/{_REC}/reject", {"json": {}}),

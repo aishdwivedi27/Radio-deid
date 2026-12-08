@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ApiError } from "../../api/http";
-import { getPending, getReviewOptions, listPending, viewerLink, type PendingDetail, type ReviewOptions } from "../../api/review";
+import { getPending, getReviewOptions, listPending, type PendingDetail, type ReviewOptions } from "../../api/review";
 import { navigate, useLocation } from "../../app/router";
 import { useSession } from "../../app/session";
 import { ErrorNotice, Notice } from "../../components/common/Notice";
@@ -13,6 +12,7 @@ import { ImageStrip } from "../../components/review/ImageStrip";
 import { ReportPanel } from "../../components/review/ReportPanel";
 import "../../components/review/review.css";
 import { useDecision, type Decision } from "../../components/review/useDecision";
+import { openDicom, openOriginal } from "../../components/review/viewerLinks";
 import { useApi } from "../../hooks/useApi";
 
 // Review record, the core screen (SPEC §6.3): images labelled with image_id, redacted report, checks A1-A7 and
@@ -81,7 +81,8 @@ function Loaded({ d, options, ids, at, onReload }: LoadedProps) {
       <div className="review-grid">
         <div className="review-main">
           <ImageStrip images={d.images} viewed={dec.viewed} needFullView={d.full_view_required} onFullView={dec.markViewed}
-            onOpenViewer={() => openDicom(d.record_id)} />
+            onOpenViewer={() => openDicom(d.record_id)}
+            onOpenOriginal={can("pending.view_original") ? () => openOriginal(d.record_id) : undefined} />
           <AppendPreview preview={d.append_preview} />
         </div>
         <div className="review-side">
@@ -121,20 +122,4 @@ function useShortcuts(dec: Decision, canReview: boolean, submit: () => void, nex
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-}
-
-// Opens the record in the local OHIF viewer (D-071) in a new tab; resolves to a message to show. The tab is
-// opened before the request so the browser does not block it as a pop-up.
-async function openDicom(rid: string): Promise<string> {
-  const tab = window.open("", "_blank");
-  try {
-    const { url } = await viewerLink(rid);
-    if (!tab) return "Allow pop-ups for this page to open the DICOM viewer.";
-    tab.opener = null;
-    tab.location.href = url;
-    return "Opened in the DICOM viewer (new tab).";
-  } catch (e) {
-    tab?.close();
-    return e instanceof ApiError ? e.message : "Could not open the DICOM viewer.";
-  }
 }

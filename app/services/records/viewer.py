@@ -37,6 +37,7 @@ class Grant:
     record_id: str
     version: int
     expires: float
+    kind: str = "pending"  # pending: the record's de-identified files; original: the /local page (D-072)
 
 
 _grants: dict[str, Grant] = {}
@@ -55,7 +56,7 @@ def viewer_origin(ctx: ServiceContext) -> str:
     return f"http://{LOOPBACK}:{viewer_port(ctx)}"
 
 
-def _issue(record_id: str, version: int) -> str:
+def issue(record_id: str, version: int, kind: str = "pending") -> str:
     now = time.monotonic()
     token = secrets.token_urlsafe(32)
     with _lock:
@@ -63,14 +64,14 @@ def _issue(record_id: str, version: int) -> str:
             del _grants[key]
         while len(_grants) >= MAX_TOKENS:
             del _grants[next(iter(_grants))]
-        _grants[token] = Grant(record_id, version, now + TOKEN_TTL)
+        _grants[token] = Grant(record_id, version, now + TOKEN_TTL, kind)
     return token
 
 
-def _grant(token: str) -> Grant:
+def grant_for(token: str, kind: str = "pending") -> Grant:
     with _lock:
         grant = _grants.get(token)
-    if grant is None or grant.expires <= time.monotonic():
+    if grant is None or grant.expires <= time.monotonic() or grant.kind != kind:
         raise not_found("This viewer link has expired. Open the viewer again from the review screen.")
     return grant
 
@@ -83,7 +84,7 @@ def open_viewer(
     if not viewer_installed(ohif_dir):
         raise AppError(409, "viewer_not_installed", "The DICOM viewer is not installed on this station.")
     version = latest_pending_version(ctx, record_id)
-    token = _issue(record_id, version)
+    token = issue(record_id, version)
     with ctx.db.transaction() as s:
         details = {"version": version}
         audit.append_event(s, "record.viewer_opened", "record", record_id, details, actor.user_id)
@@ -94,7 +95,7 @@ def open_viewer(
 
 def manifest(ctx: ServiceContext, token: str) -> dict[str, Any]:
     """The OHIF ``dicomjson`` study description for the token's record (de-identified files only)."""
-    grant = _grant(token)
+    grant = grant_for(token)
     ids = pending_image_ids(ctx, grant.record_id, grant.version)
     images = [(i, image_path(ctx, grant.record_id, i)[0]) for i in ids]
     origin = viewer_origin(ctx)
@@ -104,7 +105,7 @@ def manifest(ctx: ServiceContext, token: str) -> dict[str, Any]:
 
 
 def dicom_path(ctx: ServiceContext, token: str, image_id: str) -> Path:
-    grant = _grant(token)
+    grant = grant_for(token)
     path, version = image_path(ctx, grant.record_id, image_id)
     if version != grant.version:
         raise not_found("This viewer link has expired. Open the viewer again from the review screen.")
