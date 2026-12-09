@@ -3,6 +3,7 @@
 Bump it whenever the allowlist, a redaction rule or an output column changes (TR-CC-01, TR-CC-03).
 """
 
-PIPELINE_VERSION = "0.2.2"  # 0.2.2: burned-in age/sex kept (D-076); 0.2.1: grey mask (D-075)
+# 0.2.3: tighter text mask (D-077); 0.2.2: burned-in age/sex kept (D-076); 0.2.1: grey mask (D-075)
+PIPELINE_VERSION = "0.2.3"
 
 APP_VERSION = "1.0.0"  # the release (VERSION file in the release package); not the pipeline version

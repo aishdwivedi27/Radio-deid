@@ -94,6 +94,11 @@ def test_merged_mask_has_no_staircase() -> None:  # Phase 0 baseline regression
     ]
 
 
+def test_widen_one_line_height() -> None:  # D-077: mask hugs the text, not 3x its width
+    assert mask.widen((100, 50, 300, 70), 1000, 1000) == (80, 44, 320, 76)
+    assert mask.widen((5, 2, 300, 22), 310, 1000) == (0, 0, 310, 28)  # clipped to the image
+
+
 def test_chest_cr_small_font_verified() -> None:  # Phase 0 baseline FAIL (10 px font on the chest CR)
     ds = pydicom.dcmread(SAMPLES / "chest_pa_RG1.dcm")
     arr = ds.pixel_array.astype(np.int32)
@@ -109,6 +114,9 @@ def test_chest_cr_small_font_verified() -> None:  # Phase 0 baseline FAIL (10 px
     assert (ds.pixel_array[name] == grey).all() and (ds.pixel_array[others] == grey).all()  # grey (D-075)
     age = m & ~name & (np.arange(arr.shape[0])[:, None] < 90)  # the "58Y/M" pixels of line 1
     assert age.any() and (ds.pixel_array[age] == arr.min()).mean() > 0.9  # age/sex kept (D-076)
+    label = ds.pixel_array[60:160, :600] == grey  # rows of the label: a full grey row run is the mask
+    masked = np.nonzero(label.all(axis=0))[0]
+    assert masked.max() < 249 + 60  # text ends at x=249; the mask no longer runs to x=462 (D-077)
 
 
 def test_grey_fill_window_centre_or_middle() -> None:  # D-075

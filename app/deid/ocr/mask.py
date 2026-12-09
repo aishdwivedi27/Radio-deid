@@ -2,8 +2,10 @@
 
 Port of ``reference/deid_prototype/ocr_mask.mask_dataset``:
 - full-resolution OCR for both passes;
-- every detected box masked, widened along its text line (own width + two line-heights each side, ¼
-  line-height vertically) so a neighbouring word the detector missed is covered too;
+- every detected box masked, widened along its text line (one line-height each side, ¼ line-height
+  vertically; D-077) to cover the spacing around the text; a word the detector missed next to it shows
+  once its neighbour is masked, so the masked frames are OCR'd again (up to two extra passes) and new
+  boxes are added to the mask;
 - a box centred inside the image area (beyond the outer 12% border on every side) raises review flag A7-I;
 - cine: first, middle and last frames OCR'd, the union masked on every frame;
 - masks on neighbouring lines merged into one block (no staircase outline for the detector to read);
@@ -25,6 +27,7 @@ from app.deid.ocr.detect import Box, detect, detect_split, to8
 
 BORDER_FRACTION = 0.12
 PAD = 6
+EXTRA_PASSES = 2  # OCR again after masking; new boxes are added to the mask (D-077)
 
 
 @dataclass(frozen=True)
@@ -39,9 +42,11 @@ class MaskResult:
 
 
 def widen(box: Box, width: int, height: int, pad: int = PAD) -> Box:
+    """One line-height each side along the line, ¼ line-height (at least ``pad``) above and below (D-077).
+    The earlier own-width-plus-two-line-heights stretch made the mask about six times the text area."""
     x0, y0, x1, y1 = box
-    bw, bh = x1 - x0, y1 - y0
-    ext = bw + 2 * bh
+    bh = y1 - y0
+    ext = bh
     vpad = max(pad, int(0.25 * bh))
     return max(0, x0 - ext), max(0, y0 - vpad), min(width, x1 + ext), min(height, y1 + vpad)
 
@@ -96,11 +101,15 @@ def _inside(box: Box, keep: Box, slack: int) -> bool:
     )  # fmt: skip
 
 
-def count_text(frames: np.ndarray, mono1: bool, sample: list[int], keeps: list[Box] | None = None) -> int:
+def _found(frames: np.ndarray, mono1: bool, sample: list[int], keeps: list[Box] | None = None) -> list[Box]:
     """Text boxes the OCR finds, except those lying inside a kept age/sex area (D-076): the first pass read
     that area confidently as the token; read alone, a small token is often misread."""
     found = [b for i in sample for b in detect(to8(frames[i], mono1))]
-    return sum(not any(_inside(b, k, PAD) for k in keeps or []) for b in found)
+    return [b for b in found if not any(_inside(b, k, PAD) for k in keeps or [])]
+
+
+def count_text(frames: np.ndarray, mono1: bool, sample: list[int], keeps: list[Box] | None = None) -> int:
+    return len(_found(frames, mono1, sample, keeps))
 
 
 def text_remaining(ds: Dataset) -> int:
@@ -140,9 +149,16 @@ def mask_dataset(ds: Dataset) -> MaskResult:
         return MaskResult(regions=0, remaining=0, interior=0)
     spp = int(ds.get("SamplesPerPixel", 1) or 1)
     height, width = frames.shape[1], frames.shape[2]
+    fill = grey_fill(ds, frames, spp)
+    arr = _masked(frames, boxes, keeps, fill)
+    for _ in range(EXTRA_PASSES):  # a word the first pass missed shows once its neighbour is masked (D-077)
+        more = _found(arr, mono1, sample, keeps)
+        if not more:
+            break
+        boxes += more
+        arr = _masked(frames, boxes, keeps, fill)
     interior = sum(is_interior(b, width, height) for b in boxes)
-    arr = _masked(frames, boxes, keeps, grey_fill(ds, frames, spp))
-    remaining = count_text(arr, mono1, sample, keeps)
+    remaining = len(_found(arr, mono1, sample, keeps))
     _store(ds, arr, nframes=len(frames), spp=spp)
     return MaskResult(regions=len(boxes), remaining=remaining, interior=interior)
 
