@@ -31,12 +31,18 @@ AGE_SEX = re.compile(
 )
 
 
-def to8(frame: np.ndarray, mono1: bool) -> np.ndarray:
-    """Window a frame to 8 bits for OCR (robust percentiles; MONOCHROME1 inverted so text is bright)."""
+def to8(frame: np.ndarray, mono1: bool, strip: bool = False) -> np.ndarray:
+    """Window a frame to 8 bits for OCR (robust percentiles; MONOCHROME1 inverted so text is bright).
+
+    ``strip``: a text-line strip, windowed to its own darkest-to-brightest text end (D-077), so bright text
+    over bright anatomy, which the whole-frame window turns white on white, stays readable."""
     f = frame.astype(np.float32)
     if f.ndim == 3:
         f = f.mean(axis=2)
-    lo, hi = np.percentile(f, 0.5), np.percentile(f, 99.8)
+    if strip:
+        lo, hi = (np.min(f), np.percentile(f, 99)) if mono1 else (np.percentile(f, 1), np.max(f))
+    else:
+        lo, hi = np.percentile(f, 0.5), np.percentile(f, 99.8)
     f = np.clip((f - lo) / max(float(hi - lo), 1e-6), 0, 1) * 255
     if mono1:
         f = 255 - f

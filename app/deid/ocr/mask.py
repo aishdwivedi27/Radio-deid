@@ -2,13 +2,11 @@
 
 Port of ``reference/deid_prototype/ocr_mask.mask_dataset``:
 - full-resolution OCR for both passes;
-- every detected box masked, widened along its text line (one line-height each side, ¼ line-height
-  vertically; D-077) to cover the spacing around the text; a word the detector missed next to it shows
-  once its neighbour is masked, so the masked frames are OCR'd again (up to two extra passes) and new
-  boxes are added to the mask;
+- every detected box masked with a small margin (⅕ line-height, at least 3 px; D-077), each text line
+  struck through on its own; a word the detector missed next to it shows once its neighbour is masked, so
+  the masked frames are OCR'd again (up to two extra passes) and new boxes are added to the mask;
 - a box centred inside the image area (beyond the outer 12% border on every side) raises review flag A7-I;
 - cine: first, middle and last frames OCR'd, the union masked on every frame;
-- masks on neighbouring lines merged into one block (no staircase outline for the detector to read);
 - re-OCR on the masked frames; anything left fails A7 (the record, not just the image; DECISIONS D-013);
 - the patient's burned-in age/sex is left readable (owner, D-076): the token's area, read with confidence on
   the full line, is restored after masking and the re-OCR ignores what it finds inside that area.
@@ -26,7 +24,8 @@ from pydicom.uid import ExplicitVRLittleEndian
 from app.deid.ocr.detect import Box, detect, detect_split, to8
 
 BORDER_FRACTION = 0.12
-PAD = 6
+PAD = 6  # slack when deciding a re-OCR box lies inside a kept age/sex area
+MARGIN = 3  # least mask margin around a text box, px (D-077)
 EXTRA_PASSES = 2  # OCR again after masking; new boxes are added to the mask (D-077)
 
 
@@ -41,43 +40,12 @@ class MaskResult:
         return self.remaining == 0
 
 
-def widen(box: Box, width: int, height: int, pad: int = PAD) -> Box:
-    """One line-height each side along the line, ¼ line-height (at least ``pad``) above and below (D-077).
-    The earlier own-width-plus-two-line-heights stretch made the mask about six times the text area."""
+def widen(box: Box, width: int, height: int) -> Box:
+    """The text box plus a small margin on every side: ⅕ line-height, at least ``MARGIN`` px (D-077).
+    Each line is struck through on its own; a word the detector missed is found by the extra passes."""
     x0, y0, x1, y1 = box
-    bh = y1 - y0
-    ext = bh
-    vpad = max(pad, int(0.25 * bh))
-    return max(0, x0 - ext), max(0, y0 - vpad), min(width, x1 + ext), min(height, y1 + vpad)
-
-
-def _touch(a: Box, b: Box, gap: int) -> bool:
-    overlap_x = a[0] < b[2] and b[0] < a[2]
-    near_y = a[1] - gap < b[3] and b[1] - gap < a[3]
-    return overlap_x and near_y
-
-
-def merge_blocks(rects: list[Box], gap: int) -> list[Box]:
-    """Join masks of neighbouring text lines into one solid block.
-
-    Separate bars of different lengths form a staircase whose ends the detector reads as a glyph, so the
-    re-OCR "found text" on a fully masked label (the Phase 0 chest-CR baseline failure). One rectangle has
-    no such outline and also covers the gaps between lines.
-    """
-    blocks = list(rects)
-    merged = True
-    while merged:
-        merged = False
-        for i in range(len(blocks)):
-            for j in range(i + 1, len(blocks)):
-                if _touch(blocks[i], blocks[j], gap):
-                    a, b = blocks[i], blocks.pop(j)
-                    blocks[i] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
-                    merged = True
-                    break
-            if merged:
-                break
-    return blocks
+    m = max(MARGIN, int(0.2 * (y1 - y0)))
+    return max(0, x0 - m), max(0, y0 - m), min(width, x1 + m), min(height, y1 + m)
 
 
 def is_interior(box: Box, width: int, height: int) -> bool:
@@ -101,10 +69,36 @@ def _inside(box: Box, keep: Box, slack: int) -> bool:
     )  # fmt: skip
 
 
-def _found(frames: np.ndarray, mono1: bool, sample: list[int], keeps: list[Box] | None = None) -> list[Box]:
+def _bands(lines: list[Box], height: int) -> list[tuple[int, int]]:
+    """Horizontal strips around the text lines: each line ± half a line-height, overlapping strips joined."""
+    spans = sorted((max(0, y0 - (y1 - y0) // 2), min(height, y1 + (y1 - y0) // 2)) for _, y0, _, y1 in lines)
+    bands: list[tuple[int, int]] = []
+    for a, b in spans:
+        if bands and a <= bands[-1][1]:
+            bands[-1] = (bands[-1][0], max(bands[-1][1], b))
+        else:
+            bands.append((a, b))
+    return bands
+
+
+def _found(
+    frames: np.ndarray,
+    mono1: bool,
+    sample: list[int],
+    keeps: list[Box] | None = None,
+    lines: list[Box] | None = None,
+) -> list[Box]:
     """Text boxes the OCR finds, except those lying inside a kept age/sex area (D-076): the first pass read
-    that area confidently as the token; read alone, a small token is often misread."""
+    that area confidently as the token; read alone, a small token is often misread.
+
+    ``lines``: text already found; the strip along each is OCR'd again with its own window (D-077), which
+    finds a word over bright anatomy that the whole-frame window turns white on white."""
     found = [b for i in sample for b in detect(to8(frames[i], mono1))]
+    for a, b in _bands(lines or [], frames.shape[1]):
+        for i in sample:
+            found += [
+                (x0, y0 + a, x1, y1 + a) for x0, y0, x1, y1 in detect(to8(frames[i][a:b], mono1, strip=True))
+            ]
     return [b for b in found if not any(_inside(b, k, PAD) for k in keeps or [])]
 
 
@@ -152,23 +146,22 @@ def mask_dataset(ds: Dataset) -> MaskResult:
     fill = grey_fill(ds, frames, spp)
     arr = _masked(frames, boxes, keeps, fill)
     for _ in range(EXTRA_PASSES):  # a word the first pass missed shows once its neighbour is masked (D-077)
-        more = _found(arr, mono1, sample, keeps)
+        more = _found(arr, mono1, sample, keeps, boxes)
         if not more:
             break
         boxes += more
         arr = _masked(frames, boxes, keeps, fill)
     interior = sum(is_interior(b, width, height) for b in boxes)
-    remaining = len(_found(arr, mono1, sample, keeps))
+    remaining = len(_found(arr, mono1, sample, keeps, boxes))
     _store(ds, arr, nframes=len(frames), spp=spp)
     return MaskResult(regions=len(boxes), remaining=remaining, interior=interior)
 
 
 def _masked(frames: np.ndarray, boxes: list[Box], keeps: list[Box], fill: int) -> np.ndarray:
-    """Frames with ``boxes`` masked (widened, merged) and the ``keeps`` areas put back as they were."""
+    """Frames with ``boxes`` masked (each with a small margin) and the ``keeps`` areas put back."""
     arr = np.array(frames, copy=True)
     height, width = arr.shape[1], arr.shape[2]
-    gap = max(b[3] - b[1] for b in boxes)  # up to one line height between lines
-    for x0, y0, x1, y1 in merge_blocks([widen(b, width, height) for b in boxes], gap):
+    for x0, y0, x1, y1 in (widen(b, width, height) for b in boxes):
         arr[:, y0:y1, x0:x1, ...] = fill
     for x0, y0, x1, y1 in keeps:
         arr[:, y0:y1, x0:x1, ...] = frames[:, y0:y1, x0:x1, ...]

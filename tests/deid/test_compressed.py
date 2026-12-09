@@ -15,7 +15,8 @@ from pydicom.encaps import encapsulate
 from pydicom.uid import ExplicitVRLittleEndian, JPEGBaseline8Bit
 
 from app.deid.index import index_input
-from app.deid.ocr.mask import text_remaining
+from app.deid.ocr.detect import detect, to8
+from app.deid.ocr.mask import _frames, text_remaining
 from app.deid.pipeline import process_study
 from app.deid.types import DeidSettings
 from tests.deid.helpers import burn_text, make_ds, transcode
@@ -45,7 +46,10 @@ def test_jpeg_lossless_cr_masked(tmp_path: Path, key: bytes) -> None:  # TR-DEID
     assert rec.status == "awaiting_review", [str(f) for f in rec.findings]
     assert rec.ocr_regions >= 2 and not rec.excluded_images
     out = _only_output(rec)
-    assert out.file_meta.TransferSyntaxUID == ExplicitVRLittleEndian and text_remaining(out) == 0
+    assert out.file_meta.TransferSyntaxUID == ExplicitVRLittleEndian
+    frames, mono1, _ = _frames(out)
+    left = detect(to8(frames[0], mono1))
+    assert all(b[0] >= 250 and b[3] <= 60 for b in left), left  # only the kept 45Y/F on line 1 (D-076)
 
 
 def test_jpeg_baseline_us_masked(tmp_path: Path, key: bytes) -> None:  # TR-DEID-07, TR-QA-05
