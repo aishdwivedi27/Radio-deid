@@ -1,0 +1,221 @@
+/* Sign-in screen: navy brand panel with the masked film frame (signature), form on the right.
+   Colours come from theme.css; the film frame is a fixed dark viewer in both themes. */
+
+#root:has(.page-login) {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-login {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+.page-login .login-form {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 32px 16px 48px;
+  align-self: center;
+}
+
+.page-login .login-form > .card {
+  padding: 24px;
+  box-shadow: var(--shadow-lg);
+}
+
+.page-login .login-form .btn[type="submit"] {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* Brand panel */
+.brand-panel {
+  --logo-tile: var(--header-text);
+  --logo-ink: var(--header);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 16px;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(141, 183, 224, 0.18), transparent 55%),
+    linear-gradient(160deg, var(--header-2), var(--header));
+  color: var(--header-text);
+}
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.brand-name span {
+  color: var(--header-muted);
+  font-weight: 500;
+}
+
+.brand-lead {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--header-text);
+}
+
+.brand-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  color: var(--header-muted);
+  font-size: 0.92rem;
+}
+
+.brand-facts li {
+  position: relative;
+  padding-left: 18px;
+}
+
+.brand-facts li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: #8a96a6;
+}
+
+/* Signature: a dark viewer frame with corner annotations; the name line is masked grey. */
+.brand-film {
+  display: none;
+  position: relative;
+  margin: 0;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #05090e;
+  box-shadow: 0 0 0 1px rgba(203, 213, 225, 0.18), 0 24px 48px rgba(0, 0, 0, 0.35);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: #cbd5e1;
+}
+
+.film-image {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 15% 36% at 37% 54%, rgba(226, 232, 240, 0.32), transparent 70%),
+    radial-gradient(ellipse 15% 36% at 63% 54%, rgba(226, 232, 240, 0.32), transparent 70%),
+    radial-gradient(ellipse 5% 46% at 50% 48%, rgba(241, 245, 249, 0.5), transparent 75%),
+    radial-gradient(ellipse 38% 50% at 50% 56%, rgba(148, 163, 184, 0.22), transparent 72%);
+  filter: blur(2px);
+}
+
+.film-corner {
+  position: absolute;
+  display: grid;
+  gap: 3px;
+  line-height: 1.3;
+}
+
+.film-tl {
+  top: 14px;
+  left: 16px;
+}
+
+.film-tr {
+  top: 14px;
+  right: 16px;
+  text-align: right;
+}
+
+.film-bl {
+  bottom: 14px;
+  left: 16px;
+  color: #86d2a1;
+}
+
+.film-br {
+  bottom: 14px;
+  right: 16px;
+}
+
+.film-mask {
+  position: relative;
+  display: block;
+  width: 9.5em;
+  height: 1.05em;
+  border-radius: 2px;
+  background: #7a8594;
+  overflow: hidden;
+}
+
+/* One pass of light across the mask on load; the mask itself is always drawn. */
+.film-mask::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(241, 245, 249, 0.55), transparent);
+  transform: translateX(-100%);
+  animation: film-mask-sheen 1100ms 400ms ease-in-out both;
+}
+
+@keyframes film-mask-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (max-width: 899px) {
+  .brand-facts {
+    display: none;
+  }
+
+  .brand-lead {
+    margin: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .page-login {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr;
+  }
+
+  .brand-panel {
+    justify-content: space-between;
+    gap: 32px;
+    padding: 40px clamp(32px, 5vw, 72px);
+  }
+
+  .brand-film {
+    display: block;
+    width: 100%;
+    max-width: 520px;
+  }
+
+  .brand-lead {
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    max-width: 22ch;
+  }
+
+  .brand-name {
+    font-size: 1.3rem;
+  }
+}

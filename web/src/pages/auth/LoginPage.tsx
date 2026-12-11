@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { login } from "../../api/auth";
 import { ApiError, setCsrfToken } from "../../api/http";
 import { useSession } from "../../app/session";
+import { BrandPanel } from "../../components/brand/BrandPanel";
 import { Field } from "../../components/common/Field";
 import { Notice } from "../../components/common/Notice";
 
@@ -30,20 +31,23 @@ export function LoginPage() {
   }
 
   return (
-    <main id="main" className="page-narrow">
-      <h1>Sign in</h1>
-      <p className="hint">De-identification Station runs on this computer only.</p>
-      {notice ? <Notice tone="info">{notice}</Notice> : null}
-      {error ? <Notice tone="bad">{error}</Notice> : null}
-      <form className="card" onSubmit={submit} noValidate>
-        <Field label="Username" autoComplete="username" value={username} required
-          onChange={(e) => setUsername(e.target.value)} />
-        <Field label="Password" type="password" autoComplete="current-password" value={password} required
-          onChange={(e) => setPassword(e.target.value)} />
-        <button className="btn" type="submit" disabled={busy || !username || !password}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+    <main id="main" className="page-login">
+      <BrandPanel />
+      <div className="login-form">
+        <h1>Sign in</h1>
+        <p className="hint">Use the account your Admin gave you. De-identification Station runs on this computer only.</p>
+        {notice ? <Notice tone="info">{notice}</Notice> : null}
+        {error ? <Notice tone="bad">{error}</Notice> : null}
+        <form className="card" onSubmit={submit} noValidate>
+          <Field label="Username" autoComplete="username" value={username} required
+            onChange={(e) => setUsername(e.target.value)} />
+          <Field label="Password" type="password" autoComplete="current-password" value={password} required
+            onChange={(e) => setPassword(e.target.value)} />
+          <button className="btn" type="submit" disabled={busy || !username || !password}>
+            {busy ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+      </div>
     </main>
   );
 }

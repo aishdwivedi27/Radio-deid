@@ -25,16 +25,12 @@
   align-items: center;
   gap: 10px;
 }
-.shell-brand::before {
-  content: "";
+.shell-brand {
+  --logo-tile: var(--header-text);
+  --logo-ink: var(--header);
+}
+.shell-brand .logo {
   flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background:
-    linear-gradient(var(--header), var(--header)) center / 12px 3px no-repeat,
-    linear-gradient(var(--header), var(--header)) center / 3px 12px no-repeat,
-    var(--header-text);
 }
 .shell-menu-btn {
   min-width: 44px;

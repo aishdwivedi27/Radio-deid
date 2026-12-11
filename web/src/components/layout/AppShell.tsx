@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { isCurrent, visibleNav } from "../../app/nav";
 import { useSession } from "../../app/session";
+import { Logo } from "../brand/Logo";
 import { PreApprovalBanner } from "../PreApprovalBanner";
 import "./shell.css";
 
@@ -20,7 +21,7 @@ export function AppShell({ path, children }: { path: string; children: ReactNode
       </a>
       <header className="shell-header">
         <div className="shell-bar">
-          <a className="shell-brand" href="#/">De-identification Station</a>
+          <a className="shell-brand" href="#/"><Logo size={30} />De-identification Station</a>
           <button
             type="button"
             className="shell-menu-btn"
