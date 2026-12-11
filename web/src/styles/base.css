@@ -15,6 +15,7 @@ body {
   font-size: 15px;
   line-height: 1.5;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -25,7 +26,9 @@ h3 {
   margin: 0 0 12px;
 }
 h1 {
-  font-size: 1.5rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 h2 {
   font-size: 1.15rem;
@@ -38,6 +41,7 @@ p {
 }
 a {
   color: var(--accent);
+  text-underline-offset: 2px;
 }
 code,
 pre,
@@ -96,7 +100,12 @@ textarea:focus {
   gap: 8px 16px;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.page-head h1 {
+  margin: 0;
 }
 
 /* Cards and grids */
@@ -104,7 +113,12 @@ textarea:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.card > h2:first-child,
+.card > h3:first-child {
+  margin-top: 0;
 }
 .card + .card {
   margin-top: var(--gap);
@@ -126,19 +140,28 @@ textarea:focus {
   text-decoration: none;
   color: inherit;
 }
+.stat {
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--ease), box-shadow var(--ease), border-color var(--ease);
+}
+.stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--border);
+}
+a.stat::before {
+  background: var(--accent);
+}
 a.stat:hover {
   border-color: var(--accent);
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-2px);
 }
 .section {
   margin-top: var(--gap);
-}
-.link-list {
-  margin: 0;
-  padding-left: 20px;
-  columns: 2 220px;
-}
-.link-list li {
-  margin-bottom: 6px;
 }
 .steps {
   list-style: none;
@@ -153,19 +176,28 @@ a.stat:hover {
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
+  background: var(--surface);
 }
 .steps li[aria-current="step"] {
   color: var(--accent);
   border-color: var(--accent);
+  background: var(--info-bg);
   font-weight: 600;
 }
 .stat-value {
-  font-size: 2rem;
-  font-weight: 600;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.1;
   color: var(--heading);
+  font-variant-numeric: tabular-nums;
 }
 .stat-label {
   color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 4px;
 }
 
 /* Forms */
@@ -183,6 +215,7 @@ a.stat:hover {
   color: var(--muted);
   font-size: 0.9rem;
 }
+input:not([type]),
 input[type="text"],
 input[type="password"],
 input[type="date"],
@@ -198,6 +231,18 @@ textarea {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm) inset;
+  transition: border-color var(--ease);
+}
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--muted);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
 }
 .check {
   display: flex;
@@ -227,6 +272,24 @@ textarea {
   color: var(--accent-text);
   cursor: pointer;
   text-decoration: none;
+  box-shadow: var(--shadow-sm);
+  transition: filter var(--ease), box-shadow var(--ease), transform var(--ease);
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+  box-shadow: var(--shadow);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn-secondary:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+  filter: none;
+  background: var(--fill);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--bad-bg);
+  box-shadow: 0 0 0 1px var(--bad-fg);
 }
 .btn-secondary {
   background: var(--surface);
@@ -253,6 +316,7 @@ textarea {
   padding: 10px 14px;
   border-radius: var(--radius);
   border: 1px solid currentColor;
+  border-left-width: 4px;
   margin-bottom: 14px;
 }
 .notice-info {
@@ -303,41 +367,4 @@ textarea {
 .chip-neutral {
   color: var(--text);
   background: var(--fill);
-}
-
-/* Tables: scroll inside their own box, never the page */
-.table-wrap {
-  position: relative; /* contains visually-hidden (absolute) cells, which would otherwise widen the page */
-  width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-th,
-td {
-  padding: 8px 10px;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-th {
-  background: var(--fill);
-  color: var(--heading);
-  font-weight: 600;
-  white-space: nowrap;
-}
-tr:last-child td {
-  border-bottom: 0;
-}
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.empty {
-  color: var(--muted);
-  padding: 16px;
 }

@@ -140,15 +140,22 @@
   border: 1px solid transparent;
   border-bottom: none;
   border-radius: var(--radius) var(--radius) 0 0;
-  padding: 6px 12px;
+  padding: 8px 14px;
+  margin-bottom: -1px;
+  transition: color var(--ease), background var(--ease);
   color: var(--text);
   font: inherit;
   cursor: pointer;
 }
 
+.tabs [role="tab"]:hover {
+  color: var(--accent);
+}
+
 .tabs [role="tab"][aria-selected="true"] {
   border-color: var(--border);
-  background: var(--fill);
+  background: var(--surface);
+  box-shadow: inset 0 3px 0 var(--accent);
   color: var(--heading);
   font-weight: 600;
 }
@@ -246,4 +253,65 @@ a.btn[aria-disabled="true"] {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+
+/* Visual polish (no layout change): hover and focus states, framed images, calmer panels. */
+.thumb {
+  transition: border-color var(--ease), box-shadow var(--ease), transform var(--ease);
+}
+
+.thumb:hover {
+  border-color: var(--muted);
+  transform: translateY(-1px);
+}
+
+.thumb.current {
+  box-shadow: 0 0 0 3px var(--info-bg);
+}
+
+.thumb img,
+.image-large img {
+  border-radius: 4px;
+}
+
+.image-large img {
+  box-shadow: var(--shadow);
+}
+
+.report-text,
+.append-body {
+  border: 1px solid var(--line);
+  line-height: 1.55;
+}
+
+.panel-head {
+  margin-bottom: 8px;
+}
+
+.panel-head h2,
+.panel-head h3 {
+  margin: 0;
+}
+
+.check-row + .check-row {
+  border-top: 1px solid var(--line);
+}
+
+.check-row {
+  padding: 6px 0;
+}
+
+.seg {
+  background: var(--surface);
+  transition: border-color var(--ease), background var(--ease);
+}
+
+.seg:hover {
+  border-color: var(--accent);
+}
+
+.seg.on {
+  background: var(--info-bg);
+  color: var(--info-fg);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }

@@ -71,3 +71,47 @@
 .actions-center {
   justify-content: center;
 }
+
+/* Visual polish: inviting drop zone, themed progress bar, readable log. */
+.drop-zone {
+  padding: 2.5rem 1rem;
+  transition: border-color var(--ease), background var(--ease);
+}
+
+.drop-zone::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--accent), var(--accent)) center / 3px 16px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) center / 16px 3px no-repeat,
+    var(--info-bg);
+}
+
+.drop-zone:hover,
+.drop-zone.over {
+  border-color: var(--accent);
+  background: var(--info-bg);
+}
+
+.job-progress {
+  accent-color: var(--accent);
+  height: 0.75rem;
+}
+
+.job-log {
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 12px 8px 2rem;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+.folder-table .row-total th,
+.folder-table .row-total td {
+  background: var(--fill);
+}

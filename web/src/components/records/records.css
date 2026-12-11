@@ -94,3 +94,26 @@
   margin: 8px 0 0;
   padding-left: 1.25rem;
 }
+
+/* Visual polish: framed thumbnails, filter panel and timeline accents. */
+.rec-thumb {
+  box-shadow: 0 0 0 1px var(--border);
+  transition: transform var(--ease);
+}
+
+tr:hover .rec-thumb {
+  transform: scale(1.06);
+}
+
+.filter-actions .btn {
+  flex: 1 1 auto;
+}
+
+.timeline li.current::before {
+  box-shadow: 0 0 0 3px var(--info-bg);
+}
+
+.timeline li.current {
+  font-weight: 600;
+  color: var(--heading);
+}

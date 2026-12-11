@@ -1,0 +1,126 @@
+/* Tables, empty states and screen-level polish (split from base.css for file size). */
+
+/* Tables: scroll inside their own box, never the page */
+.table-wrap {
+  position: relative; /* contains visually-hidden (absolute) cells, which would otherwise widen the page */
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th {
+  background: var(--fill);
+  color: var(--heading);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  border-bottom-color: var(--border);
+}
+tbody tr {
+  transition: background var(--ease);
+}
+tbody tr:hover {
+  background: var(--fill);
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.empty {
+  color: var(--muted);
+  padding: 16px;
+}
+
+/* Sign-in and first-run screens: a centred card on a soft brand backdrop. */
+body:has(main.page-narrow) {
+  background:
+    radial-gradient(ellipse at top, var(--info-bg), transparent 60%),
+    var(--bg);
+  min-height: 100vh;
+}
+.page-narrow > h1::before {
+  content: "";
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background:
+    linear-gradient(var(--accent-text), var(--accent-text)) center / 18px 4px no-repeat,
+    linear-gradient(var(--accent-text), var(--accent-text)) center / 4px 18px no-repeat,
+    linear-gradient(135deg, var(--accent), var(--header));
+  box-shadow: var(--shadow);
+}
+.page-narrow > .card {
+  padding: 24px;
+  box-shadow: var(--shadow-lg);
+}
+.page-narrow .btn[type="submit"] {
+  width: 100%;
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+html {
+  scroll-padding-top: 72px;
+}
+
+/* Dashboard quick links: chevron rows. */
+.link-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2 220px;
+}
+.link-list li {
+  break-inside: avoid;
+  margin-bottom: 6px;
+}
+.link-list a {
+  display: block;
+  padding: 8px 12px 8px 28px;
+  border-radius: var(--radius);
+  font-weight: 500;
+  text-decoration: none;
+  position: relative;
+  transition: background var(--ease);
+}
+.link-list a::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+}
+.link-list a:hover {
+  background: var(--fill);
+  text-decoration: underline;
+}
